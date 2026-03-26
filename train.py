@@ -45,7 +45,7 @@ with open('./config.yaml', 'r', encoding='utf-8') as f_config:
 # 显式设置 device 并确保上下文正确
 # =========================
 if torch.npu.is_available():
-    device_id = 7
+    device_id = 5
     torch.npu.set_device(device_id)
     device = torch.device(f"npu:{device_id}")
 else:
