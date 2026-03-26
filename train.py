@@ -203,6 +203,7 @@ if __name__ == "__main__":
             if swap_manager is not None:
                 with torch.npu.device(device.index):
                     swap_manager.clear()
+                    torch_npu.npu.synchronize()
             
             _, predicted = torch.max(outputs.data, 1)
             acc = (predicted == labels).float().mean() * 100
