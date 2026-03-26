@@ -10,7 +10,7 @@ SAMPLE_INTERVAL=1
 OUTPUT_DIR="./monitor_logs"
 PREFIX=$(date +%Y%m%d_%H%M%S)
 TIMEOUT=0  # 超时时间（秒），0表示不超时
-TARGET_NPU=7  # 要监控的NPU编号，默认为0，可以根据需要修改
+TARGET_NPU=5  # 要监控的NPU编号，默认为0，可以根据需要修改
 
 # 全局变量用于信号处理
 TRAIN_PID=""

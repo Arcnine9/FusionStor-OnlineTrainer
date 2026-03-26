@@ -1,3 +1,4 @@
+# hook.py（保持你的逻辑，调用改进后的 SwapManager）
 import os
 import atexit
 import threading
@@ -159,10 +160,6 @@ class HookManager:
 
         self.hooks = []
         self._probe_finished = False
-
-        # ★ 激进优化：批量处理状态
-        self._pending_d2h_tensors: List[int] = []  # 延迟同步的 D2H tensor
-        self._pending_h2d_tensors: List[int] = []  # 预取的 H2D tensor
 
         self._conditional_log_init()
 
@@ -339,13 +336,13 @@ class HookManager:
         self.register_hooks()
 
     # =========================
-    # 核心：激进优化的 hook 实现
+    # 核心：激进优化的 hook 实现（立即释放显存）
     # =========================
     def _make_forward_hook(self, module_name: str, module_events: ModuleEvents):
         """
-        激进优化的前向 hook：
-        - d2h: 立即启动，不等待
-        - wait_d2h: 默认不阻塞，延迟到真正需要时
+        前向 hook：
+        - d2h: 立即启动，不阻塞
+        - wait_d2h: 异步确认，若未完成输出警告（理想不应发生），若完成立即释放显存
         """
         events = module_events.events
         swap_mgr = self.swap_manager
@@ -357,7 +354,6 @@ class HookManager:
             with torch.npu.device(device):
                 compute_stream = torch_npu.npu.current_stream()
 
-            # 收集需要批量处理的 tensor
             d2h_batch = []
             wait_d2h_batch = []
 
@@ -380,21 +376,18 @@ class HookManager:
                             log_lifecycle("extract", tid, module_name, ev.issued_time)
 
                 elif ev.event_type == "d2h":
-                    # ★ 激进优化：立即启动 D2H，不阻塞
                     swap_mgr.launch_d2h(tid, compute_stream)
                     d2h_batch.append(tid)
                     if verbose:
                         log_lifecycle("d2h", tid, module_name, ev.issued_time)
 
                 elif ev.event_type == "wait_d2h":
-                    # ★ 激进优化：默认不等待，加入延迟队列
-                    # 实际同步延迟到下一层或内存紧张时
+                    # ★ 异步确认：不阻塞，若未完成输出警告
                     wait_d2h_batch.append(tid)
                     if verbose:
                         log_lifecycle("wait_d2h", tid, module_name, ev.issued_time)
 
                 elif ev.event_type == "h2d":
-                    # 前向通常不需要 H2D，但保留接口
                     swap_mgr.launch_h2d(tid, compute_stream, flag=True)
                     if verbose:
                         log_lifecycle("h2d", tid, module_name, ev.issued_time)
@@ -404,20 +397,18 @@ class HookManager:
                     if verbose:
                         log_lifecycle("wait_h2d", tid, module_name, ev.issued_time)
 
-            # ★ 激进优化：批量处理 wait_d2h，默认不阻塞
+            # 批量异步确认 wait_d2h（不阻塞，仅检查和警告）
             if wait_d2h_batch:
-                # 默认不等待，让 D2H 在后台继续
-                # 如果需要强制同步（如内存紧张），可以改为 need_wait=True
                 swap_mgr.sync_all_d2h(wait_d2h_batch, compute_stream, need_wait=False)
 
         return forward_hook
 
     def _make_backward_hook(self, module_name: str, module_events: ModuleEvents):
         """
-        激进优化的反向 hook：
-        - h2d: 立即启动预取
+        反向 hook：
+        - h2d: 立即启动预取（内部会强制同步未完成的 D2H 并警告）
         - wait_h2d: 智能等待（先查询再阻塞）
-        - d2h: 反向时的 D2H（如果有）
+        - d2h: 反向时的 D2H
         """
         events = module_events.events
         swap_mgr = self.swap_manager
@@ -436,41 +427,35 @@ class HookManager:
                 tid = ev.tensor_id
 
                 if ev.event_type == "d2h":
-                    # 反向时的 D2H（如梯度 offload）
                     swap_mgr.launch_d2h(tid, compute_stream)
                     d2h_batch.append(tid)
                     if verbose:
                         log_lifecycle("d2h", tid, module_name, ev.issued_time)
 
                 elif ev.event_type == "wait_d2h":
-                    # 反向时通常需要确保 D2H 完成（如要释放内存）
+                    # 反向时确保 D2H 完成（同步模式，因为要释放内存给后续使用）
                     swap_mgr.wait_d2h_finished(tid, compute_stream, need_wait=True)
                     if verbose:
                         log_lifecycle("wait_d2h", tid, module_name, ev.issued_time)
 
                 elif ev.event_type == "h2d":
-                    # ★ 激进优化：收集 H2D 请求，批量预取
                     h2d_batch.append(tid)
                     if verbose:
                         log_lifecycle("h2d", tid, module_name, ev.issued_time)
 
                 elif ev.event_type == "wait_h2d":
-                    # ★ 激进优化：收集等待请求，批量智能等待
                     wait_h2d_batch.append(tid)
                     if verbose:
                         log_lifecycle("wait_h2d", tid, module_name, ev.issued_time)
 
-            # ★ 激进优化：批量启动 H2D 预取
+            # 批量预取 H2D（会强制同步未完成的 D2H）
             if h2d_batch:
                 swap_mgr.h2d_prefetch(h2d_batch, compute_stream)
 
-            # ★ 激进优化：批量智能等待 H2D
-            # 先查询是否已完成，避免不必要的阻塞
+            # 批量智能等待 H2D
             if wait_h2d_batch:
                 for tid in wait_h2d_batch:
-                    # 先检查是否已完成（预取足够提前）
                     if not swap_mgr.is_h2d_finished(tid):
-                        # 未完成才等待
                         swap_mgr.wait_h2d_finished(tid, compute_stream, need_wait=True)
 
         return backward_hook
@@ -497,8 +482,7 @@ class HookManager:
 
     def reset(self):
         """重置状态"""
-        self._pending_d2h_tensors.clear()
-        self._pending_h2d_tensors.clear()
+        pass  # 不再需要 pending 队列
 
 
 # =========================

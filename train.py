@@ -143,8 +143,9 @@ hook_verbose = config["train"].get("hook_verbose", False)
 enable_vector_transfer = config["train"].get("enable_vector_transfer", True)
 
 if enable_vector_transfer:
+    # ★ 修复：使用 torch.npu.device 而不是 torch_npu.device
     with torch.npu.device(device.index):
-        swap_manager = swap_manager_mod.SwapManager(device=device.index)
+        swap_manager = swap_manager_mod.SwapManager(device=device.index, num_events=64, verbose=True)
     
     hook_manager = hook.HookManager(
         swap_manager,
@@ -167,6 +168,7 @@ if enable_vector_transfer:
     torch_npu.npu.empty_cache()
     
     print(f"向量迁移功能已启用 (enable_vector_transfer={enable_vector_transfer}, device={device})")
+    print(f"[MEMORY] 显存释放监控：立即释放模式，异步确认 + 强制同步点")
 else:
     swap_manager = None
     hook_manager = None
@@ -187,10 +189,6 @@ if __name__ == "__main__":
 
         for i, (inputs, labels) in enumerate(trainloader):
 
-            # ★ 删除：新设计不需要reset_issued_time
-            # if hook_manager is not None:
-            #     hook_manager.reset_issued_time()
-
             inputs = inputs.to(device)
             labels = labels.to(device)
 
@@ -201,6 +199,7 @@ if __name__ == "__main__":
             loss.backward()
             optimizer.step()
 
+            # ★ 修复：使用 torch.npu.device 而不是 torch_npu.device
             if swap_manager is not None:
                 with torch.npu.device(device.index):
                     swap_manager.clear()
