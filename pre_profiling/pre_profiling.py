@@ -1,6 +1,6 @@
 """
 pre_profiling.py
-分离正反向测量：先按HookID 1~313顺序测正向，再按313~1顺序测反向
+分离正反向测量，输出Hook粒度时间供离线分析使用
 """
 
 import os
@@ -44,10 +44,10 @@ class ProfilingResult:
     hook_id: int
     module_name: str
     layer_type: str
-    forward_time_mean: float = 0
+    forward_time_mean: float = 0  # 单位：微秒(us)
     forward_time_std: float = 0
     forward_times: List[float] = None
-    backward_time_mean: float = 0
+    backward_time_mean: float = 0  # 单位：微秒(us)
     backward_time_std: float = 0
     backward_times: List[float] = None
     input_shape: Optional[Tuple[int, ...]] = None
@@ -63,10 +63,18 @@ class ProfilingResult:
             self.backward_times = []
     
     def to_line(self) -> str:
+        """详细格式（用于调试）"""
         return (f"Hook:{self.hook_id} | {self.module_name} | Type:{self.layer_type} | "
                 f"FWD:{self.forward_time_mean:.2f}±{self.forward_time_std:.2f}us | "
                 f"BWD:{self.backward_time_mean:.2f}±{self.backward_time_std:.2f}us | "
                 f"In:{self.input_shape} | Out:{self.output_shape} | Params:{self.param_count}")
+    
+    def to_hook_format(self) -> str:
+        """精简格式（供C++离线分析使用）：hook_id|fwd_us|bwd_us|module|type"""
+        # 转义分隔符，确保解析安全
+        module_clean = self.module_name.replace('|', '_').replace(' ', '_')
+        return (f"{self.hook_id}|{self.forward_time_mean:.2f}|{self.backward_time_mean:.2f}|"
+                f"{module_clean}|{self.layer_type}")
     
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -95,7 +103,7 @@ class PreProfiler:
         print(f"[PreProfiler] Loaded {len(self.layer_info_dict)} layers from config")
         
         self.module_to_layer_info: Dict[str, LayerInfo] = {}
-        self.results: Dict[int, ProfilingResult] = {}  # 改为hook_id作为key
+        self.results: Dict[int, ProfilingResult] = {}  # hook_id -> ProfilingResult
         self.time_to_module: Dict[int, Tuple[str, bool]] = {}
         self._probe_finished = False
         
@@ -103,7 +111,7 @@ class PreProfiler:
         torch_npu.npu.synchronize()
     
     def probe_module_mapping(self, verbose: bool = False) -> Dict[int, Tuple[str, bool]]:
-        """基于时间顺序探测"""
+        """基于时间顺序探测，建立hook_id与模块的映射"""
         if self._probe_finished:
             return self.time_to_module
         
@@ -129,7 +137,7 @@ class PreProfiler:
             def hook_fn(m, inp, out):
                 nonlocal probe_time
                 probe_time += 1
-                time_to_module[probe_time] = (name, True)
+                time_to_module[probe_time] = (name, True)  # (module_name, is_forward)
             return hook_fn
         
         def make_backward_probe(name):
@@ -137,7 +145,7 @@ class PreProfiler:
             def hook_fn(m, grad_in, grad_out):
                 nonlocal probe_time
                 probe_time += 1
-                time_to_module[probe_time] = (name, False)
+                time_to_module[probe_time] = (name, False)  # (module_name, is_backward)
             return hook_fn
         
         for name, module in leaf_modules:
@@ -146,6 +154,7 @@ class PreProfiler:
             hooks.extend([h1, h2])
         
         try:
+            # 使用第一个layer的配置创建探测输入
             first_hook_id = min(self.layer_info_dict.keys())
             first_layer = self.layer_info_dict[first_hook_id]
             probe_input = self._create_probe_input(first_layer, batch_size=1)
@@ -155,12 +164,12 @@ class PreProfiler:
             
             print(f"[Probe] 输入: {tuple(probe_input.shape)}，开始探测...")
             
-            # 前向
+            # 前向传播
             output = self.model(probe_input)
             if isinstance(output, tuple):
                 output = output[0]
             
-            # 反向
+            # 反向传播
             if output.dim() >= 2:
                 batch = output.size(0)
                 num_classes = output.size(-1) if output.dim() == 2 else 1000
@@ -191,6 +200,7 @@ class PreProfiler:
         return self.time_to_module
     
     def _create_probe_input(self, layer_info: LayerInfo, batch_size: int = 1) -> Optional[torch.Tensor]:
+        """创建探测用的输入tensor"""
         shape = layer_info.get_input_shape()
         if not shape:
             shape = (batch_size, 3, 299, 299)
@@ -199,11 +209,12 @@ class PreProfiler:
         return torch.randn(*shape).to(self.device)
     
     def _match_modules_by_time(self) -> Dict[int, Tuple[str, nn.Module, LayerInfo]]:
-        """按时间顺序建立映射"""
+        """按时间顺序建立hook_id到模块的映射"""
         if not self._probe_finished:
             self.probe_module_mapping()
         
-        fwd_times = [t for t, (_, is_fwd) in self.time_to_module.items() if is_fwd]
+        # 提取前向事件的时间戳（按时间顺序）
+        fwd_times = sorted([t for t, (_, is_fwd) in self.time_to_module.items() if is_fwd])
         sorted_hook_ids = sorted(self.layer_info_dict.keys())
         
         print(f"[Match] 映射 {len(sorted_hook_ids)} 个hook_id到 {len(fwd_times)} 个前向事件...")
@@ -230,12 +241,14 @@ class PreProfiler:
         return mapping
     
     def _create_dummy_input(self, layer_info: LayerInfo) -> Optional[torch.Tensor]:
+        """根据layer_info创建虚拟输入"""
         shape = layer_info.get_input_shape()
         if not shape:
             return None
         return torch.randn(*shape).to(self.device)
     
     def _validate_and_fix_input(self, module: nn.Module, dummy_input: torch.Tensor) -> torch.Tensor:
+        """验证并修正输入形状以匹配模块"""
         if dummy_input.device != self.device:
             dummy_input = dummy_input.to(self.device)
             
@@ -260,7 +273,7 @@ class PreProfiler:
     
     def _measure_forward_single(self, module: nn.Module, dummy_input: torch.Tensor, 
                                num_runs: int, warmup: int) -> Tuple[float, float, List[float]]:
-        """测量单个模块的正向"""
+        """测量单个模块的正向时间（微秒）"""
         try:
             # Warmup
             for _ in range(warmup):
@@ -274,7 +287,7 @@ class PreProfiler:
                 _ = module(dummy_input)
                 self._synchronize()
                 end = time.perf_counter()
-                times.append((end - start) * 1e6)
+                times.append((end - start) * 1e6)  # 转换为微秒
             
             mean = sum(times) / len(times)
             std = (sum((t - mean) ** 2 for t in times) / len(times)) ** 0.5 if len(times) > 1 else 0
@@ -284,7 +297,7 @@ class PreProfiler:
     
     def _measure_backward_single(self, module: nn.Module, dummy_input: torch.Tensor,
                                   num_runs: int, warmup: int) -> Tuple[float, float, List[float]]:
-        """测量单个模块的反向"""
+        """测量单个模块的反向时间（微秒）"""
         has_params = any(p.requires_grad for p in module.parameters())
         if not has_params:
             return 0, 0, [0] * num_runs
@@ -308,7 +321,7 @@ class PreProfiler:
                 output.backward(grad_output)
                 self._synchronize()
                 end = time.perf_counter()
-                times.append((end - start) * 1e6)
+                times.append((end - start) * 1e6)  # 转换为微秒
             
             mean = sum(times) / len(times)
             std = (sum((t - mean) ** 2 for t in times) / len(times)) ** 0.5 if len(times) > 1 else 0
@@ -319,8 +332,8 @@ class PreProfiler:
     def run(self, num_runs: int = 5, warmup: int = 2, verbose: bool = False) -> Dict[int, ProfilingResult]:
         """
         分离正反向测量：
-        1. 先按HookID 1->313顺序测所有模块的正向
-        2. 再按HookID 313->1顺序测所有模块的反向
+        1. 按HookID 1->313顺序测所有模块正向
+        2. 按HookID 313->1顺序测所有模块反向（对应时间轴314-626）
         3. 合并输出
         """
         print(f"[PreProfiler] Starting profiling on NPU:{self.device_id}")
@@ -337,8 +350,8 @@ class PreProfiler:
         self.model.train()
         
         # 获取排序后的hook_id
-        sorted_hook_ids_asc = sorted(mapping.keys())  # 1->313
-        sorted_hook_ids_desc = sorted(mapping.keys(), reverse=True)  # 313->1
+        sorted_hook_ids_asc = sorted(mapping.keys())  # 1->313（正向顺序）
+        sorted_hook_ids_desc = sorted(mapping.keys(), reverse=True)  # 313->1（反向顺序）
         
         # 初始化结果字典
         for hook_id in mapping.keys():
@@ -407,11 +420,10 @@ class PreProfiler:
         
         bwd_success = 0
         for hook_id in sorted_hook_ids_desc:
-            # 只测有参数的模块
             module_name, module, layer_info = mapping[hook_id]
             
+            # 跳过无参数模块（反向时间为0）
             if not any(p.requires_grad for p in module.parameters()):
-                # 无参数模块，反向时间为0
                 self.results[hook_id].backward_time_mean = 0
                 self.results[hook_id].backward_time_std = 0
                 self.results[hook_id].backward_times = [0] * num_runs
@@ -419,7 +431,7 @@ class PreProfiler:
             
             module = module.to(self.device)
             
-            # 重新创建输入（之前的可能已释放）
+            # 重新创建输入
             dummy_input = self._create_dummy_input(layer_info)
             if dummy_input is None:
                 continue
@@ -443,45 +455,29 @@ class PreProfiler:
             except Exception as e:
                 print(f"✗ FAILED: {str(e)[:50]}")
         
-        # ========== 阶段3: 合并输出 ==========
+        # 统计
         print(f"\n{'='*60}")
-        print(f"[Phase 3/3] 测量完成，汇总结果")
+        print(f"[Summary] 正向成功: {fwd_success}/{len(mapping)}, 反向成功: {bwd_success}/{len(mapping)}")
         print(f"{'='*60}")
-        
-        total_success = sum(1 for r in self.results.values() 
-                           if r.forward_time_mean > 0 or r.backward_time_mean > 0)
-        
-        print(f"正向成功: {fwd_success}/{len(mapping)}")
-        print(f"反向成功: {bwd_success}/{len(mapping)}")
-        print(f"总模块数: {total_success}/{len(mapping)}")
-        
-        # 按hook_id顺序打印结果摘要（1->313）
-        if verbose:
-            print(f"\n详细结果（按HookID顺序）：")
-            print(f"{'HookID':<6} {'Module':<40} {'FWD(us)':<15} {'BWD(us)':<15} {'Total(us)'}")
-            print("-" * 100)
-            for hook_id in sorted(self.results.keys())[:10]:  # 只显示前10个
-                r = self.results[hook_id]
-                total = r.forward_time_mean + r.backward_time_mean
-                fwd_str = f"{r.forward_time_mean:.2f}±{r.forward_time_std:.2f}"
-                bwd_str = f"{r.backward_time_mean:.2f}±{r.backward_time_std:.2f}"
-                print(f"{hook_id:<6} {r.module_name[:38]:<40} {fwd_str:<15} {bwd_str:<15} {total:.2f}")
-            if len(self.results) > 10:
-                print(f"... 还有 {len(self.results)-10} 个模块 ...")
         
         return self.results
     
-    def save_results(self, output_path: str = 'module_profiling.txt', format: str = 'text'):
-        if format == 'json':
-            self._save_json(output_path)
-        else:
-            self._save_text(output_path)
+    def save_results(self, output_path: str = 'module_profiling.txt',
+                    hook_output_path: str = 'hook_profiling.txt'):
+        """
+        保存两种格式：
+        1. 详细格式（module_profiling.txt）- 用于调试
+        2. 精简格式（hook_profiling.txt）- 供C++离线分析使用
+        """
+        self._save_text(output_path)
+        self._save_hook_format(hook_output_path)
     
     def _save_text(self, output_path: str):
+        """详细格式（人眼可读）"""
         with open(output_path, 'w') as f:
             f.write(f"# Module Profiling Results (NPU:{self.device_id})\n")
             f.write(f"# Total modules: {len(self.results)}\n")
-            f.write(f"# Format: HookID | ModuleName | Type | FWD | BWD | Input | Output | Params\n")
+            f.write(f"# Format: HookID | ModuleName | Type | FWD(us) | BWD(us) | Input | Output | Params\n")
             f.write("=" * 100 + "\n\n")
             
             # 按HookID排序输出
@@ -492,25 +488,31 @@ class PreProfiler:
                 f.write(f"# RAW_BWD: {result.backward_times}\n")
                 f.write("\n")
         
-        print(f"[PreProfiler] Results saved to {output_path}")
+        print(f"[PreProfiler] Detailed results saved to {output_path}")
     
-    def _save_json(self, output_path: str):
-        data = {
-            'device': str(self.device),
-            'num_modules': len(self.results),
-            'modules': {str(hook_id): r.to_dict() for hook_id, r in sorted(self.results.items())}
-        }
+    def _save_hook_format(self, output_path: str):
+        """精简格式（供C++解析）：hook_id|fwd_us|bwd_us|module|type"""
         with open(output_path, 'w') as f:
-            json.dump(data, f, indent=2)
-        print(f"[PreProfiler] Results saved to {output_path}")
+            f.write(f"# Hook Profiling Results (NPU:{self.device_id})\n")
+            f.write(f"# Format: hook_id|fwd_time_us|bwd_time_us|module_name|layer_type\n")
+            f.write(f"# Total hooks: {len(self.results)}\n")
+            f.write(f"# Note: Hook 1-{max(self.results.keys())} correspond to forward pass\n")
+            f.write(f"#       Reverse order corresponds to backward pass (hook_num+1 to 2*hook_num)\n")
+            
+            # 按hook_id升序输出（1-313），包含fwd和bwd时间
+            # C++端将构建时间轴：0(起点), 1-313(正向累加), 314(转折点), 315-626(反向累加)
+            for hook_id in sorted(self.results.keys()):
+                f.write(self.results[hook_id].to_hook_format() + "\n")
+        
+        print(f"[PreProfiler] Hook format saved to {output_path}")
     
     def get_results_summary(self) -> Dict[str, Any]:
+        """获取统计摘要"""
         if not self.results:
             return {}
         total_fwd = sum(r.forward_time_mean for r in self.results.values())
         total_bwd = sum(r.backward_time_mean for r in self.results.values())
         
-        # 找出最慢的
         slowest_hook = max(self.results.items(), 
                           key=lambda x: x[1].forward_time_mean + x[1].backward_time_mean)
         
@@ -528,21 +530,21 @@ class PreProfiler:
 def run_pre_profiling(model: nn.Module, 
                      layer_config_path: str,
                      output_path: str = 'module_profiling.txt',
+                     hook_output_path: str = 'hook_profiling.txt',
                      device_id: int = 7,
                      num_runs: int = 5,
                      warmup: int = 2,
-                     output_format: str = 'text',
                      verbose: bool = False) -> Dict[int, ProfilingResult]:
+    """便捷函数：运行预采样并保存结果"""
     
     profiler = PreProfiler(model, layer_config_path, device_id=device_id)
     results = profiler.run(num_runs=num_runs, warmup=warmup, verbose=verbose)
-    profiler.save_results(output_path, format=output_format)
+    profiler.save_results(output_path, hook_output_path)
     
     summary = profiler.get_results_summary()
     if summary:
         print(f"\n{'='*60}")
         print(f"[Summary]")
-        print(f"{'='*60}")
         print(f"Modules: {summary['num_modules']}")
         print(f"Total FWD: {summary['total_forward_time_us']/1000:.2f}ms")
         print(f"Total BWD: {summary['total_backward_time_us']/1000:.2f}ms")
@@ -559,13 +561,17 @@ if __name__ == '__main__':
     from torchvision.models import inception_v3, resnet50
     
     parser = argparse.ArgumentParser()
-    parser.add_argument('config', type=str)
-    parser.add_argument('--device', type=int, default=7)
-    parser.add_argument('--runs', type=int, default=5)
-    parser.add_argument('--warmup', type=int, default=2)
-    parser.add_argument('--model', type=str, default='inception_v3', choices=['resnet50', 'inception_v3'])
-    parser.add_argument('--verbose', '-v', action='store_true')
-    parser.add_argument('--output', type=str, default='module_profiling.txt')
+    parser.add_argument('config', type=str, help='Layer config file path')
+    parser.add_argument('--device', type=int, default=7, help='NPU device ID')
+    parser.add_argument('--runs', type=int, default=5, help='Number of measurement runs')
+    parser.add_argument('--warmup', type=int, default=2, help='Number of warmup runs')
+    parser.add_argument('--model', type=str, default='inception_v3', 
+                       choices=['resnet50', 'inception_v3'], help='Model type')
+    parser.add_argument('--verbose', '-v', action='store_true', help='Verbose output')
+    parser.add_argument('--output', type=str, default='module_profiling.txt',
+                       help='Detailed output file')
+    parser.add_argument('--hook-output', type=str, default='hook_profiling.txt',
+                       help='Hook format output file for C++ analysis')
     
     args = parser.parse_args()
     
@@ -581,14 +587,15 @@ if __name__ == '__main__':
     try:
         from swap_manager.module_transfer import replace_functional
         model = replace_functional(model, verbose=args.verbose)
-        print("[INFO] 已应用FX转换")
+        print("[INFO] FX conversion applied")
     except ImportError:
-        print("[INFO] 未找到swap_manager.module_transfer，跳过FX转换")
+        print("[INFO] FX conversion not available")
     
     run_pre_profiling(
         model=model,
         layer_config_path=args.config,
         output_path=args.output,
+        hook_output_path=args.hook_output,
         device_id=args.device,
         num_runs=args.runs,
         warmup=args.warmup,
