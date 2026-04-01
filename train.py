@@ -143,7 +143,6 @@ hook_verbose = config["train"].get("hook_verbose", False)
 enable_vector_transfer = config["train"].get("enable_vector_transfer", True)
 
 if enable_vector_transfer:
-    # ★ 修复：使用 torch.npu.device 而不是 torch_npu.device
     with torch.npu.device(device.index):
         swap_manager = swap_manager_mod.SwapManager(device=device.index, num_events=64, verbose=True)
     
@@ -196,10 +195,11 @@ if __name__ == "__main__":
 
             outputs = net(inputs)
             loss = criterion(outputs, labels)
+            print(f"[DEBUG] Epoch {epoch+1}, Iter {i+1}/{len(trainloader)}, Loss: {loss.item():.4f}")
             loss.backward()
             optimizer.step()
 
-            # ★ 修复：使用 torch.npu.device 而不是 torch_npu.device
+            # 每个 batch 结束后清理 swap 状态
             if swap_manager is not None:
                 with torch.npu.device(device.index):
                     swap_manager.clear()
@@ -233,7 +233,8 @@ if __name__ == "__main__":
             f"{config['train']['out_model_path']}/net_{epoch+1}_{acc:.3f}.pth"
         )
 
+    # 清理 hook（如果需要）
     if hook_manager is not None:
-        hook_manager.remove_hooks()
+        hook_manager.clear()
     
     print("Training Finished")

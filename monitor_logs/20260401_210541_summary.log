@@ -1,0 +1,28 @@
+[2026-04-01 21:05:43] 启动训练: python train.py
+========== 监控汇总 ==========
+状态: COMPLETED
+开始时间: 2026-04-01 21:05:43
+结束时间: 2026-04-01 21:06:47
+持续时间: 64 秒
+训练退出码: 1
+
+--- CPU 内存统计 ---
+采样点数: 29
+平均使用率: 1.3%
+峰值使用率: 2.3%
+平均使用: 27596 MiB
+峰值使用: 46493 MiB
+
+--- NPU 5 HBM显存统计 ---
+采样点数: 29
+平均使用率: 8.5%
+峰值使用率: 29.6%
+平均使用: 5552 MB
+峰值使用: 19368 MB
+
+日志文件:
+  CPU 内存% : ./monitor_logs/20260401_210541_cpu_mem_pct.log
+  CPU 内存MiB: ./monitor_logs/20260401_210541_cpu_mem_abs.log
+  NPU 5 HBM% : ./monitor_logs/20260401_210541_gpu_mem_pct.log
+  NPU 5 HBM MB: ./monitor_logs/20260401_210541_gpu_mem_abs.log
+  汇总报告  : ./monitor_logs/20260401_210541_summary.log
