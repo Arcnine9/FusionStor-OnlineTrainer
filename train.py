@@ -4,6 +4,7 @@
 import os
 import signal
 import sys
+import argparse
 
 # =========================
 # 信号处理：确保 Ctrl+C 能终止程序
@@ -32,26 +33,37 @@ from torchvision.models import inception_v3
 from torch.utils.data import DataLoader, Dataset
 import yaml
 
-from swap_manager import swapManager as swap_manager_mod
-from swap_manager import hook, module_transfer
-
 import torch_npu
 
 
-with open('./config.yaml', 'r', encoding='utf-8') as f_config:
+# =========================
+# 命令行参数
+# =========================
+parser = argparse.ArgumentParser(description='FusionStore Online Trainer')
+parser.add_argument('--debug', action='store_true', 
+                    help='启用调试模式（同步等待，详细日志）')
+parser.add_argument('--config', type=str, default='./config.yaml',
+                    help='配置文件路径')
+args = parser.parse_args()
+
+# =========================
+# 加载配置
+# =========================
+with open(args.config, 'r', encoding='utf-8') as f_config:
     config = yaml.load(f_config.read(), Loader=yaml.FullLoader)
 
 # =========================
 # 显式设置 device 并确保上下文正确
 # =========================
 if torch.npu.is_available():
-    device_id = 5
+    device_id = config.get("device_id", 5)
     torch.npu.set_device(device_id)
     device = torch.device(f"npu:{device_id}")
 else:
     device = torch.device("cpu")
 
 print(f"[INIT] Using device: {device}")
+print(f"[INIT] Debug mode: {args.debug}")
 
 if not os.path.exists(config["train"]["out_model_path"]):
     raise Exception("模型保存路径不存在")
@@ -131,42 +143,46 @@ elif config["net"] == "ResNet152":
     net = ResNet.resnet152(num_classes=len(classes))
 elif config["net"] == "InceptionV3":
     net = inception_v3(aux_logits=False, init_weights=True)
+    from swap_manager import module_transfer
     net = module_transfer.replace_functional(net, verbose=False)
 else:
     raise Exception("Unknown network")
 
 net = net.to(device)
 
-hook_verbose = config["train"].get("hook_verbose", False)
-
 # ================= Swap / Hook =================
+from swap_manager import SwapManager, HookManager, HookManagerDebug
+
 enable_vector_transfer = config["train"].get("enable_vector_transfer", True)
+hook_verbose = config["train"].get("hook_verbose", False) or args.debug
 
 if enable_vector_transfer:
-    with torch.npu.device(device.index):
-        swap_manager = swap_manager_mod.SwapManager(device=device.index, num_events=64, verbose=True)
+    # 创建 SwapManager
+    swap_manager = SwapManager(
+        device=device.index,
+        buffer_count=config["train"].get("buffer_count", 64),
+        enable_logging=hook_verbose
+    )
     
-    hook_manager = hook.HookManager(
+    # 根据是否 debug 选择 HookManager 类型
+    HookManagerClass = HookManagerDebug if args.debug else HookManager
+    
+    hook_manager = HookManagerClass(
         swap_manager,
         "prefetch.config",
         net,
+        debug=args.debug,
         verbose=hook_verbose
     )
     
-    # 获取样本输入和标签用于探测
-    sample_inputs, sample_labels = next(iter(trainloader))
-    sample_inputs = sample_inputs.to(device)
-    sample_labels = sample_labels.to(device)
-    
-    # 使用setup进行探测和注册（传递criterion用于反向传播探测）
-    criterion_temp = nn.CrossEntropyLoss()
-    hook_manager.setup(sample_inputs, sample_labels, criterion_temp)
+    # 设置 hooks
+    hook_manager.setup()
     
     # 清理临时变量
-    del sample_inputs, sample_labels, criterion_temp
     torch_npu.npu.empty_cache()
     
     print(f"向量迁移功能已启用 (enable_vector_transfer={enable_vector_transfer}, device={device})")
+    print(f"HookManager: {HookManagerClass.__name__}")
     print(f"[MEMORY] 显存释放监控：立即释放模式，异步确认 + 强制同步点")
 else:
     swap_manager = None
@@ -233,8 +249,8 @@ if __name__ == "__main__":
             f"{config['train']['out_model_path']}/net_{epoch+1}_{acc:.3f}.pth"
         )
 
-    # 清理 hook（如果需要）
+    # 清理 hook
     if hook_manager is not None:
-        hook_manager.clear()
+        hook_manager.remove_hooks()
     
     print("Training Finished")

@@ -1,116 +1,87 @@
-# swapManager.py: 基于 MindSpeed 机制的显存交换管理器
-# 核心设计（完全对齐 MindSpeed）:
-# 1. pack_hook 返回 SwapTensor 对象（不是 Handle，不是 view）
-# 2. pre_forward_hook 中等待 D2H 完成并释放显存（storage().resize_(0)）
-# 3. post_backward_hook 中启动 H2D 预取
-# 4. unpack_hook 中等待 H2D 完成并返回原始 tensor
-
 import torch
-import torch_npu
-from typing import Dict, Optional, List, Set
+import torch.nn as nn
 import threading
+from collections import defaultdict
+from typing import Dict, Optional, List, Set
+from dataclasses import dataclass, field
 
 
-class EventPool:
-    """事件池，用于复用 NPU Event"""
-    def __init__(self, num_events=64, device=None):
-        if device is None:
-            device = torch_npu.npu.current_device()
-        self.device = device
-        self.pool = []
-        with torch.npu.device(device):
-            for _ in range(num_events):
-                self.pool.append(torch_npu.npu.Event(enable_timing=False))
-        self.idx = 0
-
-    def acquire(self):
-        evt = self.pool[self.idx]
-        self.idx = (self.idx + 1) % len(self.pool)
-        return evt
-
-    def release(self, evt):
-        pass
+def get_swap_shape(t: torch.Tensor) -> tuple:
+    """获取 tensor 的 shape，如果是 view 则获取 storage 的 size"""
+    return tuple(t.shape)
 
 
+def get_storage_size(t: torch.Tensor) -> int:
+    """获取 tensor storage 的 size（元素个数）"""
+    return t.storage().size()
+
+
+@dataclass
 class SwapTensor:
     """
     管理单个 tensor 的 swap 生命周期
-    会被 pack_hook 返回，由 Autograd 保存
-    """
-    def __init__(self, tensor: torch.Tensor, tensor_id: int, module_name: str, tag: str):
-        self.tensor_id = tensor_id
-        self.module_name = module_name
-        self.tag = tag
-        
-        # 保存原始 tensor 的引用（Autograd 不会直接访问这个）
-        self.tensor = tensor
-        
-        # 保存元数据
-        self.shape = list(tensor.shape)
-        self.stride = list(tensor.stride())
-        self.dtype = tensor.dtype
-        self.device = tensor.device
-        self.storage_size = tensor.storage().size()
-        self.is_slice_tensor = tensor.storage().size() != tensor.numel()
-        
-        # CPU 缓冲区（pinned memory）
-        if self.is_slice_tensor:
-            self.tensor_cpu = torch.empty(
-                tensor.shape, dtype=tensor.dtype, 
-                device="cpu", pin_memory=True
-            )
-        else:
-            self.tensor_cpu = torch.empty(
-                self.storage_size, dtype=tensor.dtype, 
-                device="cpu", pin_memory=True
-            ).view(tensor.shape)
-        
-        # 状态管理: device -> d2h -> host -> h2d -> device
-        self.stat = "device"
-        self.d2h_event: Optional[torch_npu.npu.Event] = None
-        self.h2d_event: Optional[torch_npu.npu.Event] = None
-        self.stream: Optional[torch_npu.npu.Stream] = None
-        
-        # 标记
-        self.first_tensor = False
-        self.last_tensor = False
     
-    def launch_d2h(self, stream: torch_npu.npu.Stream, event_pool: EventPool):
+    状态机：
+    - init: 初始状态
+    - d2h: D2H 迁移中
+    - host: 已在 CPU
+    - h2d: H2D 迁移中
+    - device: 已回到 NPU
+    """
+    tensor: torch.Tensor  # 原始 tensor 引用
+    tensor_id: int
+    module_name: str
+    tag: str
+    cpu_buffer: torch.Tensor  # CPU 上的 pinned 内存
+    
+    # 原始 tensor 信息
+    tensor_shape: tuple = field(default_factory=tuple)
+    storage_size: int = 0
+    dtype: Optional[torch.dtype] = None
+    device: Optional[torch.device] = None
+    
+    # 状态
+    stat: str = "init"  # init, d2h, host, h2d, device
+    
+    # 事件（用于同步）
+    d2h_event: Optional[torch.npu.Event] = None
+    h2d_event: Optional[torch.npu.Event] = None
+    
+    def __post_init__(self):
+        if not self.tensor_shape:
+            self.tensor_shape = get_swap_shape(self.tensor)
+        if self.storage_size == 0:
+            self.storage_size = get_storage_size(self.tensor)
+        if self.dtype is None:
+            self.dtype = self.tensor.dtype
+        if self.device is None:
+            self.device = self.tensor.device
+    
+    def launch_d2h(self, prefetch_stream: torch.npu.Stream, event_pool):
         """
-        启动 D2H：将 tensor 数据异步复制到 CPU
-        此时不释放显存，只启动拷贝
+        启动异步 D2H 迁移
+        
+        注意：这里只启动迁移，不等待完成
+        调用方需要负责后续调用 wait_d2h_and_release
         """
-        if self.stat != "device":
+        if self.stat != "init":
             return
         
-        # 记录当前 compute stream 的事件
-        forward_event = torch_npu.npu.Event()
-        forward_event.record(torch.npu.current_stream())
-        
-        with torch.no_grad():
-            with torch_npu.npu.stream(stream):
-                stream.wait_event(forward_event)
-                
-                if self.is_slice_tensor:
-                    self.tensor_cpu.copy_(self.tensor, non_blocking=True)
-                else:
-                    self.tensor_cpu.storage().copy_(
-                        self.tensor.storage(), non_blocking=True
-                    )
-                
-                # 记录 D2H 完成事件
-                self.d2h_event = event_pool.acquire()
-                self.d2h_event.record(stream)
-        
-        self.stream = stream
         self.stat = "d2h"
+        
+        # 申请事件
+        self.d2h_event = event_pool.alloc()
+        
+        # 在 prefetch stream 上执行 D2H
+        with torch.npu.stream(prefetch_stream):
+            self.cpu_buffer.copy_(self.tensor, non_blocking=True)
+            self.d2h_event.record(prefetch_stream)
     
     def wait_d2h_and_release(self, need_wait: bool = True):
         """
         等待 D2H 完成并释放显存
-        在 pre_forward_hook 中调用
         
-        使用 storage().resize_(0) 只释放显存，不改变 tensor 的 view 元数据
+        【关键】在 resize_(0) 前必须确保 D2H 已完成
         """
         if self.stat != "d2h":
             return
@@ -118,49 +89,39 @@ class SwapTensor:
         if need_wait and self.d2h_event is not None:
             torch.npu.current_stream().wait_event(self.d2h_event)
         
-        # 只 resize storage，不改变 tensor 的 shape/stride
+        # 释放显存
         with torch.no_grad():
             self.tensor.storage().resize_(0)
         
         self.stat = "host"
     
-    def launch_h2d(self, stream: torch_npu.npu.Stream, event_pool: EventPool, flag: bool = True):
+    def launch_h2d(self, prefetch_stream: torch.npu.Stream, event_pool, flag: bool = True):
         """
-        启动 H2D：恢复显存并从 CPU 复制数据
-        在 post_backward_hook 中调用
+        启动异步 H2D 迁移
         
-        flag: 是否执行 resize（MindSpeed 的 slice tensor 优化）
+        参数:
+            flag: 是否需要先 resize storage（在 pre_forward hook 中已 resize 则设为 False）
         """
         if self.stat != "host":
             return
         
-        with torch.no_grad():
-            if flag:
-                self.tensor.storage().resize_(self.storage_size)
-            
-            # 记录当前 compute stream 的事件
-            backward_event = torch_npu.npu.Event()
-            backward_event.record(torch.npu.current_stream())
-            
-            with torch_npu.npu.stream(stream):
-                stream.wait_event(backward_event)
-                
-                if self.is_slice_tensor:
-                    self.tensor.copy_(self.tensor_cpu, non_blocking=True)
-                else:
-                    self.tensor.storage().copy_(self.tensor_cpu.storage(), non_blocking=True)
-                
-                self.h2d_event = event_pool.acquire()
-                self.h2d_event.record(stream)
-        
-        self.stream = stream
         self.stat = "h2d"
+        
+        # 申请事件
+        self.h2d_event = event_pool.alloc()
+        
+        if flag:
+            # 恢复显存
+            with torch.no_grad():
+                self.tensor.storage().resize_(self.storage_size)
+        
+        # 在 prefetch stream 上执行 H2D
+        with torch.npu.stream(prefetch_stream):
+            self.tensor.copy_(self.cpu_buffer, non_blocking=True)
+            self.h2d_event.record(prefetch_stream)
     
     def wait_h2d_finished(self, need_wait: bool = True):
-        """
-        等待 H2D 完成
-        在 unpack_hook 中调用
-        """
+        """等待 H2D 完成"""
         if self.stat != "h2d":
             return
         
@@ -168,149 +129,132 @@ class SwapTensor:
             torch.npu.current_stream().wait_event(self.h2d_event)
         
         self.stat = "device"
+
+
+class EventPool:
+    """事件池，用于管理 NPU 事件的复用"""
+    def __init__(self, device: int, capacity: int = 128):
+        self.device = device
+        self.capacity = capacity
+        self._pool: List[torch.npu.Event] = []
+        self._lock = threading.Lock()
+        self._init_pool()
     
-    def get_tensor(self) -> torch.Tensor:
-        """返回原始 tensor"""
-        return self.tensor
+    def _init_pool(self):
+        """初始化事件池"""
+        with torch.npu.device(self.device):
+            for _ in range(self.capacity):
+                self._pool.append(torch.npu.Event(enable_timing=False))
     
-    def cleanup(self):
-        """清理资源"""
-        self.tensor_cpu = None
-        self.d2h_event = None
-        self.h2d_event = None
+    def alloc(self) -> torch.npu.Event:
+        """分配一个事件"""
+        with self._lock:
+            if self._pool:
+                return self._pool.pop()
+            # 如果池空了，创建新事件
+            with torch.npu.device(self.device):
+                return torch.npu.Event(enable_timing=False)
+    
+    def free(self, event: torch.npu.Event):
+        """释放事件回池中"""
+        with self._lock:
+            if len(self._pool) < self.capacity:
+                self._pool.append(event)
 
 
 class SwapManager:
     """
     管理所有 tensor 的 swap 操作
     """
-    def __init__(self, device=None, num_events: int = 64, verbose: bool = False):
-        if device is None:
-            self.device = torch_npu.npu.current_device()
-        else:
-            self.device = device if isinstance(device, int) else device.index
+    def __init__(self, device: int, buffer_count: int = 64, 
+                 enable_logging: bool = False):
+        self.device = device
+        self.buffer_count = buffer_count
+        self.enable_logging = enable_logging
         
-        self.verbose = verbose
-        self.swap_tensors: Dict[int, SwapTensor] = {}
+        # prefetch stream（用于异步 D2H/H2D）
+        with torch.npu.device(device):
+            self.prefetch_stream = torch.npu.Stream(device=device)
         
-        with torch.npu.device(self.device):
-            self.event_pool = EventPool(num_events=num_events, device=self.device)
-            self.prefetch_stream = torch_npu.npu.Stream(device=self.device)
+        # 事件池
+        self.event_pool = EventPool(device, capacity=buffer_count * 2)
+        
+        # tensor_id -> SwapTensor 映射
+        self._swap_tensors: Dict[int, SwapTensor] = {}
+        self._lock = threading.Lock()
         
         # 统计信息
         self._stats = {
-            "total_swapped": 0,
             "d2h_launched": 0,
             "d2h_released": 0,
             "h2d_launched": 0,
             "h2d_waited": 0,
         }
-        self._lock = threading.Lock()
         
-        # 用于跟踪当前 batch 中需要 sync 的 tensor
-        self._pending_sync: Set[int] = set()
+        if self.enable_logging:
+            print(f"[SWAP] Initialized on device {device}, buffer_count={buffer_count}")
     
-    def create_swap_tensor(self, tensor: torch.Tensor, tensor_id: int, 
-                          module_name: str, tag: str) -> SwapTensor:
-        """创建新的 SwapTensor"""
-        st = SwapTensor(tensor, tensor_id, module_name, tag)
+    def create_swap_tensor(self, tensor: torch.Tensor, tensor_id: int,
+                           module_name: str, tag: str) -> Optional[SwapTensor]:
+        """
+        创建 SwapTensor 对象
+        """
         with self._lock:
-            self.swap_tensors[tensor_id] = st
-            self._stats["total_swapped"] += 1
-        return st
+            if tensor_id in self._swap_tensors:
+                return self._swap_tensors[tensor_id]
+        
+        # 创建 CPU buffer（pinned memory）
+        cpu_buffer = torch.empty_like(tensor, device='cpu', pin_memory=True)
+        
+        swap_tensor = SwapTensor(
+            tensor=tensor,
+            tensor_id=tensor_id,
+            module_name=module_name,
+            tag=tag,
+            cpu_buffer=cpu_buffer,
+        )
+        
+        with self._lock:
+            self._swap_tensors[tensor_id] = swap_tensor
+        
+        if self.enable_logging:
+            print(f"[SWAP] Created SwapTensor {tensor_id} for {module_name}, shape={tensor.shape}")
+        
+        return swap_tensor
     
     def get_swap_tensor(self, tensor_id: int) -> Optional[SwapTensor]:
         """获取 SwapTensor"""
-        return self.swap_tensors.get(tensor_id)
-    
-    def launch_d2h(self, tensor_id: int):
-        """启动指定 tensor 的 D2H"""
-        st = self.swap_tensors.get(tensor_id)
-        if st is None:
-            return
-        st.launch_d2h(self.prefetch_stream, self.event_pool)
         with self._lock:
-            self._stats["d2h_launched"] += 1
-            self._pending_sync.add(tensor_id)
-    
-    def sync_d2h_for_module(self, module_name: str, need_wait: bool = True):
-        """
-        等待指定模块的所有 tensor 的 D2H 完成并释放显存
-        在 pre_forward_hook 中调用
-        """
-        tensors_to_sync = []
-        with self._lock:
-            for tid in list(self._pending_sync):
-                st = self.swap_tensors.get(tid)
-                if st and st.module_name == module_name:
-                    tensors_to_sync.append(tid)
-        
-        for tid in tensors_to_sync:
-            st = self.swap_tensors.get(tid)
-            if st:
-                st.wait_d2h_and_release(need_wait)
-                with self._lock:
-                    self._stats["d2h_released"] += 1
-                    if tid in self._pending_sync:
-                        self._pending_sync.remove(tid)
-    
-    def launch_h2d_for_module(self, module_name: str):
-        """
-        启动指定模块的所有 tensor 的 H2D
-        在 post_backward_hook 中调用
-        """
-        for tid, st in self.swap_tensors.items():
-            if st.module_name == module_name and st.stat == "host":
-                st.launch_h2d(self.prefetch_stream, self.event_pool, flag=True)
-                with self._lock:
-                    self._stats["h2d_launched"] += 1
+            return self._swap_tensors.get(tensor_id)
     
     def wait_h2d_finished(self, tensor_id: int, need_wait: bool = True):
-        """等待指定 tensor 的 H2D 完成"""
-        st = self.swap_tensors.get(tensor_id)
-        if st is None:
-            return
-        st.wait_h2d_finished(need_wait)
-        with self._lock:
-            self._stats["h2d_waited"] += 1
+        """等待 H2D 完成"""
+        swap_tensor = self.get_swap_tensor(tensor_id)
+        if swap_tensor:
+            swap_tensor.wait_h2d_finished(need_wait)
     
     def clear(self):
-        """清理所有 swap tensor（每个 batch 结束后调用）"""
-        for st in self.swap_tensors.values():
-            # 确保所有异步操作完成
-            if st.stat == "d2h" and st.d2h_event:
-                st.d2h_event.synchronize()
-            if st.stat == "h2d" and st.h2d_event:
-                st.h2d_event.synchronize()
-            st.cleanup()
-        
+        """清理所有 SwapTensor（每个 batch 后调用）"""
         with self._lock:
-            self.swap_tensors.clear()
-            self._pending_sync.clear()
+            # 释放事件
+            for swap_tensor in self._swap_tensors.values():
+                if swap_tensor.d2h_event:
+                    self.event_pool.free(swap_tensor.d2h_event)
+                if swap_tensor.h2d_event:
+                    self.event_pool.free(swap_tensor.h2d_event)
             
-            if self.verbose:
-                print(f"[SWAP-SUMMARY] Total:{self._stats['total_swapped']} "
-                      f"D2H:{self._stats['d2h_launched']} "
-                      f"Released:{self._stats['d2h_released']} "
-                      f"H2D:{self._stats['h2d_launched']} "
-                      f"Waited:{self._stats['h2d_waited']}")
-            
-            # 重置统计
-            self._stats = {
-                "total_swapped": 0,
-                "d2h_launched": 0,
-                "d2h_released": 0,
-                "h2d_launched": 0,
-                "h2d_waited": 0,
-            }
-
-
-# 全局单例（可选）
-_swap_manager_instance = None
-
-def get_swap_manager(device=None, num_events=64, verbose=False):
-    """获取 SwapManager 单例"""
-    global _swap_manager_instance
-    if _swap_manager_instance is None:
-        _swap_manager_instance = SwapManager(device, num_events, verbose)
-    return _swap_manager_instance
+            self._swap_tensors.clear()
+        
+        if self.enable_logging:
+            stats = self.get_stats()
+            print(f"[SWAP] Batch complete. Stats: {stats}")
+    
+    def get_stats(self) -> dict:
+        """获取统计信息"""
+        with self._lock:
+            return dict(self._stats)
+    
+    def get_tensors_in_state(self, state: str) -> List[SwapTensor]:
+        """获取特定状态的 SwapTensor 列表"""
+        with self._lock:
+            return [st for st in self._swap_tensors.values() if st.stat == state]
