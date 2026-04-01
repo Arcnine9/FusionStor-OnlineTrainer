@@ -369,10 +369,10 @@ class HookManager:
             if self.debug:
                 torch.npu.synchronize()
             
-            # 释放显存
+            # ★ 关键修改：使用 .data 绕过 autograd 版本检查，但 storage 修改仍然生效
             with torch.no_grad():
-                if swap_tensor.tensor.storage().size() > 0:
-                    swap_tensor.tensor.storage().resize_(0)
+                if swap_tensor.tensor.data.storage().size() > 0:
+                    swap_tensor.tensor.data.storage().resize_(0)
             
             swap_tensor.stat = "host"
             swap_tensor._released = True
@@ -497,9 +497,12 @@ class HookManager:
                 torch.npu.current_stream().wait_event(swap_tensor.d2h_event)
                 self.swap_manager.event_pool.free(swap_tensor.d2h_event)
                 swap_tensor.d2h_event = None
+            
+            # ★ 关键修改：使用 .data 绕过 autograd 检测
             with torch.no_grad():
-                if swap_tensor.tensor.storage().size() > 0:
-                    swap_tensor.tensor.storage().resize_(0)
+                if swap_tensor.tensor.data.storage().size() > 0:
+                    swap_tensor.tensor.data.storage().resize_(0)
+            
             swap_tensor.stat = "host"
             swap_tensor._released = True
         
@@ -511,11 +514,11 @@ class HookManager:
         if self.debug:
             print(f"[HOOK-DEBUG] {module_name}: launching H2D for tensor {tensor_id}...", flush=True)
         
-        # 恢复显存（如果已释放）
-        if swap_tensor.tensor.storage().size() == 0:
-            with torch.no_grad():
-                swap_tensor.tensor.storage().resize_(swap_tensor.storage_size)
-            swap_tensor._released = False
+        # 恢复显存（如果已释放）- 使用 .data 绕过 autograd
+        with torch.no_grad():
+            if swap_tensor.tensor.data.storage().size() == 0:
+                swap_tensor.tensor.data.storage().resize_(swap_tensor.storage_size)
+                swap_tensor._released = False
         
         # 启动 H2D
         swap_tensor.launch_h2d(
@@ -524,7 +527,7 @@ class HookManager:
             flag=False  # 已经 resize 过了
         )
         
-        # 等待 H2D 完成
+        # 等待完成（如果是同步模式）
         if self.debug:
             torch.npu.synchronize()
             print(f"[HOOK-DEBUG] {module_name}: H2D completed for tensor {tensor_id}", flush=True)
