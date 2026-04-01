@@ -4,17 +4,20 @@
 # 2. 支持多个 tensor 同时处理（一个模块多个输出）
 # 3. 支持调试模式（同步等待，详细日志）
 # 4. 支持生产模式（异步迁移，高性能）
+# 5. 自动识别 Forward/Backward 阶段并注册到正确位置
 
 import re
+import sys
 import torch
 import torch.nn as nn
 from typing import Dict, List, Optional, Set, Callable, Any, Tuple
 from dataclasses import dataclass
 
 from .swapManager import SwapManager, SwapTensor
+from .module_transfer import ReLU, Cat, Add, AvgPool2d, MaxPool2d
 
 
-# 需要 hook 的模块类型
+# 需要 hook 的模块类型（包含 FX 替换后的自定义模块）
 OP_MAP = (
     nn.Conv2d,
     nn.ReLU, nn.ReLU6, nn.LeakyReLU,
@@ -22,6 +25,8 @@ OP_MAP = (
     nn.Linear,
     nn.Dropout, nn.Dropout2d,
     nn.BatchNorm2d,
+    # FX 替换后的自定义模块（必须加入！）
+    ReLU, Cat, Add, AvgPool2d, MaxPool2d,
 )
 
 
@@ -44,11 +49,6 @@ class HookManager:
     两种模式：
     - debug=True: 同步等待，详细日志，用于调试
     - debug=False: 异步迁移，最佳性能，用于生产
-    
-    关键改进：
-    - 支持一个模块多个 tensor（如 maxpool1 有 4 个 tensors）
-    - 严格的事件顺序：d2h -> wait_d2h -> h2d
-    - 正确的 tensor 释放时机
     """
     def __init__(self, swap_manager: SwapManager, event_file: str, 
                  model: nn.Module, debug: bool = False, verbose: bool = False):
@@ -58,11 +58,17 @@ class HookManager:
         self.debug = debug
         self.verbose = verbose or debug
         
+        # Probe 阶段记录的分界点
+        self.fwd_end_time: int = 0  # Forward 结束时间戳
+        
         # 解析事件文件
         self.raw_events = self._load_events(event_file)
         
         # 按 (module_name, event_type) 组织事件列表
         self.module_events: Dict[Tuple[str, str], List[TensorEvent]] = {}
+        # 按 (module_name, event_type, is_forward) 组织，用于区分 FWD/BWD
+        self.module_events_directional: Dict[Tuple[str, str, bool], List[TensorEvent]] = {}
+        
         self._build_event_mapping()
         
         # module_name -> [tensor_id] 映射（支持多个 tensor）
@@ -74,8 +80,8 @@ class HookManager:
         self._wrapped_modules: Set[str] = set()
         
         if self.verbose:
-            print(f"[HOOK] Initialized (debug={debug})")
-            print(f"[HOOK] Loaded {len(self.raw_events)} raw events")
+            print(f"[HOOK] Initialized (debug={debug})", flush=True)
+            print(f"[HOOK] Loaded {len(self.raw_events)} raw events", flush=True)
     
     def _load_events(self, file_path: str) -> List[TensorEvent]:
         """加载 prefetch.config"""
@@ -113,57 +119,113 @@ class HookManager:
             raise ValueError(f"Unknown transition: {from_loc} -> {to_loc}")
     
     def _build_event_mapping(self):
-        """建立 (module_name, event_type) -> 事件列表 的映射"""
-        time_to_module = self._probe_modules()
+        """建立事件映射，自动区分 Forward/Backward 阶段"""
+        time_to_module, self.fwd_end_time = self._probe_modules()
+        
+        print(f"\n[MAPPING] Forward end time: {self.fwd_end_time}", flush=True)
+        print(f"[MAPPING] Building directional event mapping...", flush=True)
         
         for ev in self.raw_events:
             t = ev.issued_time
             if t not in time_to_module:
+                print(f"[MAPPING-WARN] Time {t} not in probe mapping", flush=True)
                 continue
             
             module_name = time_to_module[t]
             ev.module_name = module_name
             
+            # 判断是 Forward (<= fwd_end_time) 还是 Backward (> fwd_end_time)
+            is_forward = (t <= self.fwd_end_time)
+            direction = "FWD" if is_forward else "BWD"
+            
+            # 基础映射（不分方向）
             key = (module_name, ev.event_type)
             if key not in self.module_events:
                 self.module_events[key] = []
             self.module_events[key].append(ev)
+            
+            # 方向映射（区分 FWD/BWD）
+            key_dir = (module_name, ev.event_type, is_forward)
+            if key_dir not in self.module_events_directional:
+                self.module_events_directional[key_dir] = []
+            self.module_events_directional[key_dir].append(ev)
+            
+            # 特别监控 818
+            if ev.tensor_id == 818:
+                print(f"[MAPPING-818] Time {t} -> {module_name} ({direction}) | {ev.event_type}", flush=True)
         
+        # 统计
         if self.verbose:
-            for (mod, etype), events in self.module_events.items():
-                print(f"[HOOK] {mod}: {etype} = {len(events)} events")
+            print(f"\n[HOOK] Directional mapping summary:", flush=True)
+            for (mod, etype, is_fwd), events in sorted(self.module_events_directional.items()):
+                direction = "FWD" if is_fwd else "BWD"
+                print(f"[HOOK]   {mod}: {etype} [{direction}] = {len(events)}", flush=True)
     
-    def _probe_modules(self) -> Dict[int, str]:
-        """探测阶段：建立 time -> module_name 映射"""
+    def _probe_modules(self) -> Tuple[Dict[int, str], int]:
+        """探测阶段：建立 time -> module_name 映射，返回映射和Forward结束时间"""
         time_to_module: Dict[int, str] = {}
         probe_time = [0]
         hooks = []
         
-        def make_probe_hook(name):
-            def hook_fn(*args, **kwargs):
-                probe_time[0] += 1
-                time_to_module[probe_time[0]] = name
-            return hook_fn
-        
+        print("[PROBE] Collecting modules to hook...", flush=True)
+        hook_candidates = []
         for name, module in self.model.named_modules():
             if isinstance(module, OP_MAP):
-                fwd_hook = module.register_forward_hook(make_probe_hook(name))
-                bwd_hook = module.register_full_backward_hook(make_probe_hook(name))
+                mod_type = type(module).__name__
+                hook_candidates.append((name, mod_type))
+        
+        print(f"[PROBE] Found {len(hook_candidates)} modules matching OP_MAP", flush=True)
+        
+        def make_probe_hook(name, is_forward=True):
+            def hook_fn(*args, **kwargs):
+                probe_time[0] += 1
+                current_time = probe_time[0]
+                time_to_module[current_time] = name
+                
+                direction = "FWD" if is_forward else "BWD"
+                # 打印关键时间戳
+                if current_time in [136, 138, 350, 380, 1, 3, 7, 8, 9] or (current_time % 50 == 0):
+                    print(f"[PROBE] Time {current_time:4d} | {direction} | {name}", flush=True)
+            return hook_fn
+        
+        # 注册 hooks
+        hooked_count = 0
+        for name, module in self.model.named_modules():
+            if isinstance(module, OP_MAP):
+                fwd_hook = module.register_forward_hook(make_probe_hook(name, True))
+                bwd_hook = module.register_full_backward_hook(make_probe_hook(name, False))
                 hooks.extend([fwd_hook, bwd_hook])
+                hooked_count += 1
+        
+        print(f"[PROBE] Registered {hooked_count} forward and {hooked_count} backward hooks", flush=True)
         
         try:
             probe_time[0] = 0
             device = f"npu:{self.device}"
             dummy_input = torch.randn(2, 3, 299, 299, device=device)
+            
+            print(f"[PROBE] Running probe forward pass...", flush=True)
             output = self.model(dummy_input)
             if isinstance(output, tuple):
                 output = output[0]
-            output.sum().backward()
+            
+            fwd_end = probe_time[0]
+            print(f"[PROBE] Forward complete. Time: {fwd_end}", flush=True)
+            
+            print(f"[PROBE] Running probe backward pass...", flush=True)
+            loss = output.sum()
+            loss.backward()
+            
+            total_end = probe_time[0]
+            print(f"[PROBE] Backward complete. Time: {total_end}", flush=True)
+            print(f"[PROBE] Total: {total_end} (FWD: {fwd_end}, BWD: {total_end - fwd_end})", flush=True)
+            
         finally:
             for h in hooks:
                 h.remove()
+            print(f"[PROBE] Probe hooks removed", flush=True)
         
-        return time_to_module
+        return time_to_module, fwd_end
     
     def _build_module_tensor_map(self):
         """建立 module_name -> [tensor_id] 映射（支持多个 tensor）"""
@@ -176,127 +238,171 @@ class HookManager:
                         self._module_to_tensor_ids[module_name].append(ev.tensor_id)
         
         if self.verbose:
-            for mod, tids in self._module_to_tensor_ids.items():
-                print(f"[HOOK] {mod} -> tensor_ids {tids}")
+            print(f"\n[HOOK] Module to tensor mapping:", flush=True)
+            for mod, tids in sorted(self._module_to_tensor_ids.items()):
+                print(f"[HOOK]   {mod} -> tensor_ids {tids}", flush=True)
     
     def setup(self, sample_input=None, sample_target=None, criterion=None):
         """设置所有 hooks"""
+        print("\n[SETUP] Starting hook registration...", flush=True)
+        
+        # 验证 818 的最终绑定结果
+        print("[SETUP] Verifying tensor 818 lifecycle:", flush=True)
+        for (mod, etype, is_fwd), events in self.module_events_directional.items():
+            for ev in events:
+                if ev.tensor_id == 818:
+                    direction = "FWD" if is_fwd else "BWD"
+                    print(f"[SETUP]   818: {ev.event_type} at {mod} [{direction}] (time {ev.issued_time})", flush=True)
+        
         self._register_hooks()
+        
         if self.verbose:
-            print(f"[HOOK] Setup complete. Wrapped {len(self._wrapped_modules)} modules.")
+            print(f"[HOOK] Setup complete. Wrapped {len(self._wrapped_modules)} modules.", flush=True)
     
     def _register_hooks(self):
-        """注册 forward 和 backward hooks"""
-        # 收集所有需要 hook 的模块
-        modules_with_hooks = set()
-        for (module_name, event_type) in self.module_events.keys():
-            modules_with_hooks.add(module_name)
+        """注册 forward 和 backward hooks，根据时间戳自动判断阶段"""
+        modules_with_events = set()
+        for (module_name, event_type, is_forward) in self.module_events_directional.keys():
+            modules_with_events.add(module_name)
+        
+        print(f"[SETUP] Modules needing hooks: {len(modules_with_events)}", flush=True)
         
         for name, module in self.model.named_modules():
-            if name not in modules_with_hooks:
+            if name not in modules_with_events:
                 continue
             
-            # 注册 pre_forward hook (wait_d2h)
-            if (name, "wait_d2h") in self.module_events:
+            # 分别处理 Forward 和 Backward 事件
+            fwd_wait_d2h = self.module_events_directional.get((name, "wait_d2h", True), [])
+            bwd_wait_d2h = self.module_events_directional.get((name, "wait_d2h", False), [])
+            fwd_d2h = self.module_events_directional.get((name, "d2h", True), [])
+            bwd_h2d = self.module_events_directional.get((name, "h2d", False), [])
+            
+            # 1. Forward wait_d2h -> pre_forward_hook
+            if fwd_wait_d2h:
+                tids = [e.tensor_id for e in fwd_wait_d2h]
+                if self.verbose:
+                    print(f"[SETUP] {name}: FWD wait_d2h for tensors {tids}", flush=True)
                 pre_hook = module.register_forward_pre_hook(
-                    self._make_pre_forward_hook(name)
+                    self._make_wait_d2h_hook(name, is_forward=True)
                 )
                 self._hooks.append(pre_hook)
             
-            # 注册 forward hook (d2h)
-            if (name, "d2h") in self.module_events:
+            # 2. Backward wait_d2h -> backward_hook (关键修复！)
+            if bwd_wait_d2h:
+                tids = [e.tensor_id for e in bwd_wait_d2h]
+                if self.verbose:
+                    print(f"[SETUP] {name}: BWD wait_d2h for tensors {tids}", flush=True)
+                bwd_hook = module.register_full_backward_hook(
+                    self._make_wait_d2h_hook(name, is_forward=False)
+                )
+                self._hooks.append(bwd_hook)
+            
+            # 3. Forward d2h -> forward_hook
+            if fwd_d2h:
+                tids = [e.tensor_id for e in fwd_d2h]
+                if self.verbose:
+                    print(f"[SETUP] {name}: FWD d2h for tensors {tids}", flush=True)
                 fwd_hook = module.register_forward_hook(
                     self._make_forward_hook(name)
                 )
                 self._hooks.append(fwd_hook)
                 self._wrapped_modules.add(name)
             
-            # 注册 backward hook (h2d)
-            if (name, "h2d") in self.module_events:
+            # 4. Backward h2d -> backward_hook
+            if bwd_h2d:
+                tids = [e.tensor_id for e in bwd_h2d]
+                if self.verbose:
+                    print(f"[SETUP] {name}: BWD h2d for tensors {tids}", flush=True)
                 bwd_hook = module.register_full_backward_hook(
                     self._make_backward_hook(name)
                 )
                 self._hooks.append(bwd_hook)
-    
-    def _make_pre_forward_hook(self, module_name: str):
-        """
-        pre_forward hook: 等待 D2H 完成并释放显存
         
-        【关键】一个模块可能有多个 tensor，需要逐个处理
+        print(f"[SETUP] Total {len(self._hooks)} hooks registered", flush=True)
+    
+    def _make_wait_d2h_hook(self, module_name: str, is_forward: bool):
         """
-        def hook(module, inputs):
-            key = (module_name, "wait_d2h")
-            if key not in self.module_events:
+        wait_d2h hook: 等待 D2H 完成并释放显存
+        支持 Forward (pre_hook) 和 Backward 两种模式
+        """
+        def hook(*args):
+            # 根据调用场景获取 tensor_ids
+            key_dir = (module_name, "wait_d2h", is_forward)
+            events = self.module_events_directional.get(key_dir, [])
+            if not events:
                 return
             
-            tensor_ids = [ev.tensor_id for ev in self.module_events[key]]
+            tensor_ids = [ev.tensor_id for ev in events]
+            direction = "FWD" if is_forward else "BWD"
             
             if self.verbose:
-                print(f"[HOOK] {module_name}: wait_d2h for tensors {tensor_ids}")
+                print(f"[HOOK] {module_name}: wait_d2h [{direction}] for tensors {tensor_ids}", flush=True)
             
             for tensor_id in tensor_ids:
-                self._wait_d2h_and_release(tensor_id, module_name)
+                self._wait_d2h_and_release(tensor_id, module_name, is_forward)
         
         return hook
     
-    def _wait_d2h_and_release(self, tensor_id: int, module_name: str):
+    def _wait_d2h_and_release(self, tensor_id: int, module_name: str, is_forward: bool):
         """等待 D2H 完成并释放显存"""
         swap_tensor = self.swap_manager.get_swap_tensor(tensor_id)
         if swap_tensor is None:
             if self.verbose:
-                print(f"[HOOK] {module_name}: tensor {tensor_id} not found, skip")
+                direction = "FWD" if is_forward else "BWD"
+                print(f"[HOOK] {module_name}: tensor {tensor_id} not found for wait_d2h [{direction}], skip", flush=True)
             return
         
         current_state = swap_tensor.stat
         
         if current_state == "d2h":
+            direction = "FWD" if is_forward else "BWD"
             if self.debug:
-                print(f"[HOOK-DEBUG] {module_name}: waiting for D2H of tensor {tensor_id}...")
+                print(f"[HOOK-DEBUG] {module_name}: [{direction}] waiting for D2H of tensor {tensor_id}...", flush=True)
             
             # 等待 D2H 完成
             if swap_tensor.d2h_event is not None:
                 torch.npu.current_stream().wait_event(swap_tensor.d2h_event)
+                # 释放事件回池
+                self.swap_manager.event_pool.free(swap_tensor.d2h_event)
+                swap_tensor.d2h_event = None
             
             if self.debug:
                 torch.npu.synchronize()
             
             # 释放显存
             with torch.no_grad():
-                swap_tensor.tensor.storage().resize_(0)
+                if swap_tensor.tensor.storage().size() > 0:
+                    swap_tensor.tensor.storage().resize_(0)
             
             swap_tensor.stat = "host"
+            swap_tensor._released = True
             
             if self.debug:
-                print(f"[HOOK-DEBUG] {module_name}: tensor {tensor_id} released")
+                print(f"[HOOK-DEBUG] {module_name}: tensor {tensor_id} released", flush=True)
             
             with self.swap_manager._lock:
                 self.swap_manager._stats["d2h_released"] += 1
         
         elif self.debug and current_state == "host":
-            print(f"[HOOK-DEBUG] {module_name}: tensor {tensor_id} already in host")
+            print(f"[HOOK-DEBUG] {module_name}: tensor {tensor_id} already in host", flush=True)
     
     def _make_forward_hook(self, module_name: str):
-        """
-        forward hook: 捕获 output，启动 D2H
-        
-        【关键】需要从 output 中找到对应的 tensor
-        """
+        """forward hook: 捕获 output，启动 D2H"""
         def hook(module, inputs, output):
-            key = (module_name, "d2h")
-            if key not in self.module_events:
+            key_dir = (module_name, "d2h", True)  # Forward only
+            events = self.module_events_directional.get(key_dir, [])
+            if not events:
                 return
             
             # 获取该模块对应的 tensor_ids
-            tensor_ids = self._module_to_tensor_ids.get(module_name, [])
-            if not tensor_ids:
-                return
+            tensor_ids = [ev.tensor_id for ev in events]
             
             # 从 output 中提取需要迁移的 tensors
             target_tensors = self._extract_tensors_from_output(output, len(tensor_ids))
             
             if len(target_tensors) != len(tensor_ids):
                 if self.verbose:
-                    print(f"[HOOK] {module_name}: extracted {len(target_tensors)} tensors but expected {len(tensor_ids)}")
+                    print(f"[HOOK] {module_name}: extracted {len(target_tensors)} tensors but expected {len(tensor_ids)}", flush=True)
                 return
             
             # 为每个 tensor 创建 SwapTensor 并启动 D2H
@@ -327,16 +433,20 @@ class HookManager:
         existing = self.swap_manager.get_swap_tensor(tensor_id)
         if existing is not None:
             if self.verbose:
-                print(f"[HOOK] {module_name}: tensor {tensor_id} already has SwapTensor")
+                print(f"[HOOK] {module_name}: tensor {tensor_id} already has SwapTensor", flush=True)
             return
         
         if self.debug:
-            print(f"[HOOK-DEBUG] {module_name}: d2h for tensor {tensor_id}, shape={tensor.shape}")
+            print(f"[HOOK-DEBUG] {module_name}: d2h for tensor {tensor_id}, shape={tensor.shape}", flush=True)
         
         # 创建 SwapTensor
         swap_tensor = self.swap_manager.create_swap_tensor(
             tensor, tensor_id, module_name, "output"
         )
+        
+        if swap_tensor is None:
+            print(f"[HOOK-ERROR] {module_name}: failed to create SwapTensor for {tensor_id}", flush=True)
+            return
         
         # 启动 D2H
         swap_tensor.launch_d2h(
@@ -346,26 +456,23 @@ class HookManager:
         
         if self.debug:
             torch.npu.synchronize()
-            print(f"[HOOK-DEBUG] {module_name}: D2H completed for tensor {tensor_id}")
+            print(f"[HOOK-DEBUG] {module_name}: D2H launched for tensor {tensor_id}", flush=True)
         
         with self.swap_manager._lock:
             self.swap_manager._stats["d2h_launched"] += 1
     
     def _make_backward_hook(self, module_name: str):
-        """
-        backward hook: 启动 H2D 并等待完成
-        
-        【关键】一个模块可能有多个 tensor，需要逐个处理
-        """
+        """backward hook: 启动 H2D 并等待完成"""
         def hook(module, grad_input, grad_output):
-            key = (module_name, "h2d")
-            if key not in self.module_events:
+            key_dir = (module_name, "h2d", False)  # Backward only
+            events = self.module_events_directional.get(key_dir, [])
+            if not events:
                 return
             
-            tensor_ids = [ev.tensor_id for ev in self.module_events[key]]
+            tensor_ids = [ev.tensor_id for ev in events]
             
             if self.verbose:
-                print(f"[HOOK] {module_name}: h2d for tensors {tensor_ids}")
+                print(f"[HOOK] {module_name}: h2d for tensors {tensor_ids}", flush=True)
             
             for tensor_id in tensor_ids:
                 self._launch_h2d_and_wait(tensor_id, module_name)
@@ -377,22 +484,38 @@ class HookManager:
         swap_tensor = self.swap_manager.get_swap_tensor(tensor_id)
         if swap_tensor is None:
             if self.verbose:
-                print(f"[HOOK] {module_name}: tensor {tensor_id} not found")
+                print(f"[HOOK] {module_name}: tensor {tensor_id} not found for h2d", flush=True)
             return
         
         current_state = swap_tensor.stat
         
-        if current_state != "host":
+        # 如果还在 d2h 状态，先强制完成
+        if current_state == "d2h":
             if self.verbose:
-                print(f"[HOOK] {module_name}: tensor {tensor_id} not in host state ({current_state})")
+                print(f"[HOOK] {module_name}: tensor {tensor_id} still in d2h, forcing wait...", flush=True)
+            if swap_tensor.d2h_event is not None:
+                torch.npu.current_stream().wait_event(swap_tensor.d2h_event)
+                self.swap_manager.event_pool.free(swap_tensor.d2h_event)
+                swap_tensor.d2h_event = None
+            with torch.no_grad():
+                if swap_tensor.tensor.storage().size() > 0:
+                    swap_tensor.tensor.storage().resize_(0)
+            swap_tensor.stat = "host"
+            swap_tensor._released = True
+        
+        if current_state != "host" and swap_tensor.stat != "host":
+            if self.verbose:
+                print(f"[HOOK] {module_name}: tensor {tensor_id} not in host state ({swap_tensor.stat}), skip h2d", flush=True)
             return
         
         if self.debug:
-            print(f"[HOOK-DEBUG] {module_name}: launching H2D for tensor {tensor_id}...")
+            print(f"[HOOK-DEBUG] {module_name}: launching H2D for tensor {tensor_id}...", flush=True)
         
-        # 恢复显存
-        with torch.no_grad():
-            swap_tensor.tensor.storage().resize_(swap_tensor.storage_size)
+        # 恢复显存（如果已释放）
+        if swap_tensor.tensor.storage().size() == 0:
+            with torch.no_grad():
+                swap_tensor.tensor.storage().resize_(swap_tensor.storage_size)
+            swap_tensor._released = False
         
         # 启动 H2D
         swap_tensor.launch_h2d(
@@ -401,9 +524,10 @@ class HookManager:
             flag=False  # 已经 resize 过了
         )
         
+        # 等待 H2D 完成
         if self.debug:
             torch.npu.synchronize()
-            print(f"[HOOK-DEBUG] {module_name}: H2D completed for tensor {tensor_id}")
+            print(f"[HOOK-DEBUG] {module_name}: H2D completed for tensor {tensor_id}", flush=True)
         
         swap_tensor.stat = "device"
         
@@ -418,8 +542,12 @@ class HookManager:
         self._hooks.clear()
         self._wrapped_modules.clear()
         if self.verbose:
-            print("[HOOK] All hooks removed")
+            print("[HOOK] All hooks removed", flush=True)
     
     def clear(self):
         """清理状态（每个 batch 后调用）"""
         self.swap_manager.clear()
+
+
+# 保留 Debug 版本别名以便兼容
+HookManagerDebug = HookManager

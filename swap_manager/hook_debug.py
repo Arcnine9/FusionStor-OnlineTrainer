@@ -39,7 +39,7 @@ class HookManagerDebug:
     用于定位 NPU 内存错误的根本原因
     """
     def __init__(self, swap_manager: SwapManager, event_file: str, 
-                 model: nn.Module, verbose: bool = True):
+                 model: nn.Module, debug: bool = True, verbose: bool = True):
         self.swap_manager = swap_manager
         self.model = model
         self.device = swap_manager.device
