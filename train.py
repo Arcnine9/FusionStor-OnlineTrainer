@@ -35,6 +35,11 @@ import yaml
 
 import torch_npu
 
+# =========================
+# 显存分析工具
+# =========================
+from mem_profiler import BatchMemProfiler, GlobalMemTracker
+
 
 # =========================
 # 命令行参数
@@ -44,6 +49,8 @@ parser.add_argument('--debug', action='store_true',
                     help='启用调试模式（同步等待，详细日志）')
 parser.add_argument('--config', type=str, default='./config.yaml',
                     help='配置文件路径')
+parser.add_argument('--mem-profile', action='store_true',
+                    help='启用 batch 级显存分析（输出到 mem_trace.jsonl）')
 args = parser.parse_args()
 
 # =========================
@@ -189,6 +196,14 @@ else:
     hook_manager = None
     print(f"向量迁移功能已禁用 (enable_vector_transfer={enable_vector_transfer})")
 
+# ================= 显存分析器初始化 =================
+mem_profiler = None
+global_mem_tracker = None
+if args.mem_profile:
+    mem_profiler = BatchMemProfiler(device=device.index, log_file="mem_trace.jsonl")
+    global_mem_tracker = GlobalMemTracker(device=device.index, print_interval=50)
+    mem_profiler.enable()
+    print(f"[MEM-PROF] Batch 级显存分析已启用，日志: mem_trace.jsonl")
 
 criterion = nn.CrossEntropyLoss()
 optimizer = torch.optim.SGD(net.parameters(), lr=0.1)
@@ -203,16 +218,37 @@ if __name__ == "__main__":
         net.train()
 
         for i, (inputs, labels) in enumerate(trainloader):
+            # ★ 显存分析：batch 开始
+            if mem_profiler is not None:
+                mem_profiler.start_batch()
 
             inputs = inputs.to(device)
             labels = labels.to(device)
 
             optimizer.zero_grad()
+            
+            # ★ 显存采样：zero_grad 后（baseline）
+            if mem_profiler is not None:
+                mem_profiler.record("zero_grad", swap_manager)
 
             outputs = net(inputs)
+            
+            # ★ 显存采样：forward 完成（理论峰值）
+            if mem_profiler is not None:
+                mem_profiler.record("fwd_peak", swap_manager)
+            
             loss = criterion(outputs, labels)
             print(f"[DEBUG] Epoch {epoch+1}, Iter {i+1}/{len(trainloader)}, Loss: {loss.item():.4f}")
+            
+            # ★ 显存采样：forward 后（D2H 已启动）
+            if mem_profiler is not None:
+                mem_profiler.record("fwd_post", swap_manager)
+            
             loss.backward()
+            
+            # ★ 显存采样：backward 完成（H2D 已恢复）
+            if mem_profiler is not None:
+                mem_profiler.record("bwd_peak", swap_manager)
             
             # ★ 梯度裁剪：防止偶发梯度爆炸
             torch.nn.utils.clip_grad_norm_(net.parameters(), max_norm=10.0)
@@ -224,6 +260,18 @@ if __name__ == "__main__":
                 with torch.npu.device(device.index):
                     swap_manager.clear()
                     torch_npu.npu.synchronize()
+            
+            # ★ 显存采样：batch 结束（clear 后）
+            if mem_profiler is not None:
+                mem_profiler.end_batch(swap_manager)
+                summary = mem_profiler.get_summary()
+                if summary and i % 50 == 0:
+                    print(f"\n[MEM-PROF] Iter {i+1}: Peak={summary['peak_mb']:.1f}MB, "
+                          f"Delta={summary['delta_mb']:.1f}MB, "
+                          f"Phases={summary['phases']}")
+                if global_mem_tracker is not None:
+                    global_mem_tracker.record_batch_peak(summary.get('peak_mb', 0))
+                    global_mem_tracker.print_stats(i+1)
             
             _, predicted = torch.max(outputs.data, 1)
             acc = (predicted == labels).float().mean() * 100
