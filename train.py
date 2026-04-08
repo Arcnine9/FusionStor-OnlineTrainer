@@ -213,6 +213,10 @@ if __name__ == "__main__":
             loss = criterion(outputs, labels)
             print(f"[DEBUG] Epoch {epoch+1}, Iter {i+1}/{len(trainloader)}, Loss: {loss.item():.4f}")
             loss.backward()
+            
+            # ★ 梯度裁剪：防止偶发梯度爆炸
+            torch.nn.utils.clip_grad_norm_(net.parameters(), max_norm=10.0)
+            
             optimizer.step()
 
             # 每个 batch 结束后清理 swap 状态
