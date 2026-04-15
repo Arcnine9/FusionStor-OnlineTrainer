@@ -1,0 +1,55 @@
+[2026-04-15 16:05:27] 启动训练: train.py
+========== 监控汇总 ==========
+状态: COMPLETED
+开始时间: 2026-04-15 16:05:27
+结束时间: 2026-04-15 16:05:29
+持续时间: 2 秒
+训练退出码: 127
+
+--- CPU 内存统计 ---
+采样点数: 1
+平均使用率: 1.1%
+峰值使用率: 1.1%
+平均使用: 22345 MiB
+峰值使用: 22345 MiB
+
+--- NPU 5 HBM显存统计 ---
+采样点数: 1
+平均使用率: 0.0%
+峰值使用率: 0.0%
+平均使用: 0 MB
+峰值使用: 0 MB
+
+日志文件:
+  CPU 内存% : ./monitor_logs/20260415_160525_cpu_mem_pct.log
+  CPU 内存MiB: ./monitor_logs/20260415_160525_cpu_mem_abs.log
+  NPU 5 HBM% : ./monitor_logs/20260415_160525_gpu_mem_pct.log
+  NPU 5 HBM MB: ./monitor_logs/20260415_160525_gpu_mem_abs.log
+  汇总报告  : ./monitor_logs/20260415_160525_summary.log
+========== 监控汇总 ==========
+状态: INTERRUPTED
+开始时间: 2026-04-15 16:05:27
+结束时间: 2026-04-15 16:05:31
+持续时间: 4 秒
+训练退出码: 127
+
+--- CPU 内存统计 ---
+采样点数: 1
+平均使用率: 1.1%
+峰值使用率: 1.1%
+平均使用: 22345 MiB
+峰值使用: 22345 MiB
+
+--- NPU 5 HBM显存统计 ---
+采样点数: 1
+平均使用率: 0.0%
+峰值使用率: 0.0%
+平均使用: 0 MB
+峰值使用: 0 MB
+
+日志文件:
+  CPU 内存% : ./monitor_logs/20260415_160525_cpu_mem_pct.log
+  CPU 内存MiB: ./monitor_logs/20260415_160525_cpu_mem_abs.log
+  NPU 5 HBM% : ./monitor_logs/20260415_160525_gpu_mem_pct.log
+  NPU 5 HBM MB: ./monitor_logs/20260415_160525_gpu_mem_abs.log
+  汇总报告  : ./monitor_logs/20260415_160525_summary.log

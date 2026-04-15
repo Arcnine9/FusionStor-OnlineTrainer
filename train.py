@@ -63,7 +63,7 @@ with open(args.config, 'r', encoding='utf-8') as f_config:
 # 显式设置 device 并确保上下文正确
 # =========================
 if torch.npu.is_available():
-    device_id = config.get("device_id", 5)
+    device_id = config.get("device_id", 0)
     torch.npu.set_device(device_id)
     device = torch.device(f"npu:{device_id}")
 else:
@@ -71,6 +71,14 @@ else:
 
 print(f"[INIT] Using device: {device}")
 print(f"[INIT] Debug mode: {args.debug}")
+
+# =========================
+# 显存硬限制（12GB / 64GB）
+# =========================
+target_memory_fraction = 16.0 / 64.0
+if torch.npu.is_available():
+    torch_npu.npu.set_per_process_memory_fraction(target_memory_fraction, device=device_id)
+    print(f"[HARD LIMIT] NPU memory fraction set to {target_memory_fraction:.4f} (~{64*target_memory_fraction:.1f}GB/64GB)")
 
 if not os.path.exists(config["train"]["out_model_path"]):
     raise Exception("模型保存路径不存在")
