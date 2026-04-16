@@ -18,8 +18,9 @@ class MemSnapshot:
     """显存快照"""
     timestamp: float          # 相对 batch 开始的时间（ms）
     phase: str                # 阶段标记
-    hbm_used: float           # HBM 已使用（MB）
-    hbm_total: float          # HBM 总量（MB）
+    allocated: float          # 当前已分配（MB）
+    reserved: float           # 当前预留（MB）
+    inactive: float           # 碎片/不活跃（MB）
     tensor_count: int = 0     # swap 中的 tensor 数量
     swap_stats: Dict = None   # swap 统计信息
 
@@ -55,11 +56,13 @@ class BatchMemProfiler:
     def disable(self):
         self.enabled = False
     
-    def _get_mem_mb(self) -> tuple:
-        """获取当前显存（MB）"""
-        hbm_used = torch.npu.memory_allocated(self.device) / 1024 / 1024
-        hbm_total = torch.npu.get_device_properties(self.device).total_memory / 1024 / 1024
-        return hbm_used, hbm_total
+    def _get_mem_stats(self) -> tuple:
+        """获取当前显存详情（MB）"""
+        stats = torch.npu.memory_stats(self.device)
+        allocated = stats['allocated_bytes.all.current'] / 1024**2
+        reserved = stats['reserved_bytes.all.current'] / 1024**2
+        inactive = stats.get('inactive_split_bytes.all', 0) / 1024**2
+        return allocated, reserved, inactive
     
     def record(self, phase: str, swap_manager=None):
         """记录显存快照"""
@@ -68,7 +71,7 @@ class BatchMemProfiler:
         
         with self._lock:
             timestamp = (time.time() - self.batch_start_time) * 1000  # ms
-            hbm_used, hbm_total = self._get_mem_mb()
+            allocated, reserved, inactive = self._get_mem_stats()
             
             tensor_count = 0
             swap_stats = None
@@ -79,8 +82,9 @@ class BatchMemProfiler:
             snapshot = MemSnapshot(
                 timestamp=round(timestamp, 2),
                 phase=phase,
-                hbm_used=round(hbm_used, 2),
-                hbm_total=round(hbm_total, 2),
+                allocated=round(allocated, 2),
+                reserved=round(reserved, 2),
+                inactive=round(inactive, 2),
                 tensor_count=tensor_count,
                 swap_stats=swap_stats
             )
@@ -110,7 +114,7 @@ class BatchMemProfiler:
         if len(self.snapshots) < 2:
             return {}
         
-        mem_values = [s.hbm_used for s in self.snapshots]
+        mem_values = [s.allocated for s in self.snapshots]
         return {
             "peak_mb": max(mem_values),
             "valley_mb": min(mem_values),

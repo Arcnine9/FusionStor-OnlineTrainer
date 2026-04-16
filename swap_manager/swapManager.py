@@ -276,7 +276,6 @@ class SwapManager:
                         pass
             
             self._swap_tensors.clear()
-        
         if self.enable_logging:
             stats = self.get_stats()
             print(f"[SWAP] Batch complete. Stats: {stats}")

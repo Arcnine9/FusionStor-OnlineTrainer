@@ -73,7 +73,7 @@ print(f"[INIT] Using device: {device}")
 print(f"[INIT] Debug mode: {args.debug}")
 
 # =========================
-# 显存硬限制（12GB / 64GB）
+# 显存硬限制（16GB / 64GB）
 # =========================
 target_memory_fraction = 16.0 / 64.0
 if torch.npu.is_available():
