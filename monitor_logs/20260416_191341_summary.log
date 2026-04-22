@@ -1,0 +1,28 @@
+[2026-04-16 19:13:44] 启动训练: python train.py --mem-profile
+========== 监控汇总 ==========
+状态: COMPLETED
+开始时间: 2026-04-16 19:13:44
+结束时间: 2026-04-16 19:14:46
+持续时间: 62 秒
+训练退出码: 1
+
+--- CPU 内存统计 ---
+采样点数: 29
+平均使用率: 1.4%
+峰值使用率: 2.3%
+平均使用: 28502 MiB
+峰值使用: 46785 MiB
+
+--- NPU 0 HBM显存统计 ---
+采样点数: 29
+平均使用率: 4.5%
+峰值使用率: 20.4%
+平均使用: 2943 MB
+峰值使用: 13396 MB
+
+日志文件:
+  CPU 内存% : ./monitor_logs/20260416_191341_cpu_mem_pct.log
+  CPU 内存MiB: ./monitor_logs/20260416_191341_cpu_mem_abs.log
+  NPU 0 HBM% : ./monitor_logs/20260416_191341_gpu_mem_pct.log
+  NPU 0 HBM MB: ./monitor_logs/20260416_191341_gpu_mem_abs.log
+  汇总报告  : ./monitor_logs/20260416_191341_summary.log
