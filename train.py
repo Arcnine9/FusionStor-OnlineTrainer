@@ -6,7 +6,7 @@ import signal
 import sys
 import argparse
 
-# os.environ['PYTORCH_NPU_ALLOC_CONF'] = 'max_split_size_mb:1024'
+os.environ['PYTORCH_NPU_ALLOC_CONF'] = 'max_split_size_mb:1024'
 
 
 # =========================
