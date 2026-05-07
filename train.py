@@ -6,7 +6,7 @@ import signal
 import sys
 import argparse
 
-os.environ['PYTORCH_NPU_ALLOC_CONF'] = 'max_split_size_mb:1024'
+# os.environ['PYTORCH_NPU_ALLOC_CONF'] = 'max_split_size_mb:1024'
 
 
 # =========================
@@ -78,7 +78,7 @@ print(f"[INIT] Debug mode: {args.debug}")
 # =========================
 # 显存硬限制（16GB / 64GB）
 # =========================
-target_memory_fraction = 14.0 / 64.0
+target_memory_fraction = 13.0 / 64.0
 if torch.npu.is_available():
     torch_npu.npu.set_per_process_memory_fraction(target_memory_fraction, device=device_id)
     print(f"[HARD LIMIT] NPU memory fraction set to {target_memory_fraction:.4f} (~{64*target_memory_fraction:.1f}GB/64GB)")

@@ -323,10 +323,9 @@ class HookManager:
     def _make_wait_d2h_hook(self, module_name: str, is_forward: bool):
         """
         wait_d2h hook: 等待 D2H 完成并释放显存
-        支持 Forward (pre_hook) 和 Backward 两种模式
+        MindSpeed-style: only wait_stream once per layer (first_tensor optimization)
         """
         def hook(*args):
-            # 根据调用场景获取 tensor_ids
             key_dir = (module_name, "wait_d2h", is_forward)
             events = self.module_events_directional.get(key_dir, [])
             if not events:
@@ -338,13 +337,16 @@ class HookManager:
             if self.verbose:
                 print(f"[HOOK] {module_name}: wait_d2h [{direction}] for tensors {tensor_ids}", flush=True)
             
+            # MindSpeed: one stream wait per layer, subsequent tensors skip wait
+            first_wait = True
             for tensor_id in tensor_ids:
-                self._wait_d2h_and_release(tensor_id, module_name, is_forward)
+                self._wait_d2h_and_release(tensor_id, module_name, is_forward, first_wait)
+                first_wait = False
         
         return hook
     
-    def _wait_d2h_and_release(self, tensor_id: int, module_name: str, is_forward: bool):
-        """等待 D2H 完成并释放显存"""
+    def _wait_d2h_and_release(self, tensor_id: int, module_name: str, is_forward: bool, need_stream_wait: bool = True):
+        """等待 D2H 完成并释放显存 - MindSpeed 风格"""
         swap_tensor = self.swap_manager.get_swap_tensor(tensor_id)
         if swap_tensor is None:
             if self.verbose:
@@ -357,25 +359,10 @@ class HookManager:
         if current_state == "d2h":
             direction = "FWD" if is_forward else "BWD"
             if self.debug:
-                print(f"[HOOK-DEBUG] {module_name}: [{direction}] waiting for D2H of tensor {tensor_id}...", flush=True)
+                print(f"[HOOK-DEBUG] {module_name}: [{direction}] waiting for D2H of tensor {tensor_id} (wait={need_stream_wait})...", flush=True)
             
-            # 等待 D2H 完成
-            if swap_tensor.d2h_event is not None:
-                torch.npu.current_stream().wait_event(swap_tensor.d2h_event)
-                # 释放事件回池
-                self.swap_manager.event_pool.free(swap_tensor.d2h_event)
-                swap_tensor.d2h_event = None
-            
-            if self.debug:
-                torch.npu.synchronize()
-            
-            # ★ 关键修改：使用 .data 绕过 autograd 版本检查，但 storage 修改仍然生效
-            with torch.no_grad():
-                if swap_tensor.tensor.data.storage().size() > 0:
-                    swap_tensor.tensor.data.storage().resize_(0)
-            
-            swap_tensor.stat = "host"
-            swap_tensor._released = True
+            # MindSpeed: wait_stream for first tensor, skip for rest in same layer
+            swap_tensor.wait_d2h_and_release(self.swap_manager.prefetch_stream, self.swap_manager.event_pool, need_stream_wait)
             
             if self.debug:
                 print(f"[HOOK-DEBUG] {module_name}: tensor {tensor_id} released", flush=True)
@@ -480,7 +467,7 @@ class HookManager:
         return hook
     
     def _launch_h2d_and_wait(self, tensor_id: int, module_name: str):
-        """启动 H2D 并等待完成"""
+        """启动 H2D 并等待完成 - MindSpeed 风格"""
         swap_tensor = self.swap_manager.get_swap_tensor(tensor_id)
         if swap_tensor is None:
             if self.verbose:
@@ -493,20 +480,9 @@ class HookManager:
         if current_state == "d2h":
             if self.verbose:
                 print(f"[HOOK] {module_name}: tensor {tensor_id} still in d2h, forcing wait...", flush=True)
-            if swap_tensor.d2h_event is not None:
-                torch.npu.current_stream().wait_event(swap_tensor.d2h_event)
-                self.swap_manager.event_pool.free(swap_tensor.d2h_event)
-                swap_tensor.d2h_event = None
-            
-            # ★ 关键修改：使用 .data 绕过 autograd 检测
-            with torch.no_grad():
-                if swap_tensor.tensor.data.storage().size() > 0:
-                    swap_tensor.tensor.data.storage().resize_(0)
-            
-            swap_tensor.stat = "host"
-            swap_tensor._released = True
+            swap_tensor.wait_d2h_and_release(self.swap_manager.prefetch_stream, self.swap_manager.event_pool, True)
         
-        if current_state != "host" and swap_tensor.stat != "host":
+        if swap_tensor.stat != "host":
             if self.verbose:
                 print(f"[HOOK] {module_name}: tensor {tensor_id} not in host state ({swap_tensor.stat}), skip h2d", flush=True)
             return
@@ -514,7 +490,7 @@ class HookManager:
         if self.debug:
             print(f"[HOOK-DEBUG] {module_name}: launching H2D for tensor {tensor_id}...", flush=True)
         
-        # 恢复显存（如果已释放）- 使用 .data 绕过 autograd
+        # 恢复显存（如果已释放）
         with torch.no_grad():
             if swap_tensor.tensor.data.storage().size() == 0:
                 swap_tensor.tensor.data.storage().resize_(swap_tensor.storage_size)
@@ -527,12 +503,11 @@ class HookManager:
             flag=False  # 已经 resize 过了
         )
         
-        # 等待完成（如果是同步模式）
-        if self.debug:
-            torch.npu.synchronize()
-            print(f"[HOOK-DEBUG] {module_name}: H2D completed for tensor {tensor_id}", flush=True)
+        # CRITICAL: wait for H2D to finish before backward consumes the tensor
+        swap_tensor.wait_h2d_finished(self.swap_manager.event_pool, need_wait=True)
         
-        swap_tensor.stat = "device"
+        if self.debug:
+            print(f"[HOOK-DEBUG] {module_name}: H2D completed for tensor {tensor_id}", flush=True)
         
         with self.swap_manager._lock:
             self.swap_manager._stats["h2d_launched"] += 1
