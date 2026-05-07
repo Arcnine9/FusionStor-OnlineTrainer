@@ -76,12 +76,17 @@ class SwapTensor:
         
         # 在 prefetch stream 上执行 D2H
         with torch.npu.stream(prefetch_stream):
-            # ★ 关键：使用 .data 绕过 autograd 跟踪，但 storage 修改仍然生效
-            self.cpu_buffer.copy_(self.tensor.data, non_blocking=True)
+            # NPU: non_blocking=True 可能触发内部错误，先用同步拷贝
+            self.cpu_buffer.copy_(self.tensor.data, non_blocking=False)
             self.d2h_event.record(prefetch_stream)
     
-    def wait_d2h_and_release(self, prefetch_stream, event_pool, need_stream_wait: bool = True):
-        """等待 D2H 完成并释放显存 - MindSpeed 风格: wait_stream + no_grad"""
+    def wait_d2h_and_release(self, prefetch_stream, event_pool, need_stream_wait: bool = True, do_resize: bool = True):
+        """等待 D2H 完成并释放显存 - MindSpeed 风格: wait_stream + no_grad
+        
+        Args:
+            do_resize: 是否执行 resize_(0)。如果调用者不确定 tensor 生命周期，
+                      可设为 False 只等待 D2H，避免破坏还在使用的输入。
+        """
         if self.stat != "d2h":
             return
         
@@ -92,10 +97,15 @@ class SwapTensor:
             event_pool.free(self.d2h_event)
             self.d2h_event = None
         
-        with torch.no_grad():
-            if self.tensor.data.storage().size() > 0:
-                self.tensor.data.storage().resize_(0)
-                self._released = True
+        if do_resize:
+            with torch.no_grad():
+                try:
+                    if self.tensor.data.storage().size() > 0:
+                        self.tensor.data.storage().resize_(0)
+                        self._released = True
+                except RuntimeError:
+                    # tensor 仍被 autograd 或其他计算引用，跳过释放
+                    pass
         self.stat = "host"
     
     def launch_h2d(self, prefetch_stream, event_pool, flag=True):

@@ -323,7 +323,8 @@ class HookManager:
     def _make_wait_d2h_hook(self, module_name: str, is_forward: bool):
         """
         wait_d2h hook: 等待 D2H 完成并释放显存
-        MindSpeed-style: only wait_stream once per layer (first_tensor optimization)
+        FWD (pre_forward_hook): 检查 inputs，避免 resize 当前 module 还在使用的输入 tensor
+        BWD (backward_hook): 保守处理，只等待不 resize（backward 时 autograd 可能仍引用 tensor）
         """
         def hook(*args):
             key_dir = (module_name, "wait_d2h", is_forward)
@@ -337,15 +338,35 @@ class HookManager:
             if self.verbose:
                 print(f"[HOOK] {module_name}: wait_d2h [{direction}] for tensors {tensor_ids}", flush=True)
             
+            # FWD pre_forward_hook: args = (module, inputs)
+            # BWD backward_hook: args = (module, grad_input, grad_output)
+            if is_forward and len(args) >= 2:
+                inputs = args[1]
+                input_tensor_ids = self._collect_input_tensor_ids(inputs)
+            else:
+                input_tensor_ids = set()
+            
             # MindSpeed: one stream wait per layer, subsequent tensors skip wait
             first_wait = True
             for tensor_id in tensor_ids:
-                self._wait_d2h_and_release(tensor_id, module_name, is_forward, first_wait)
+                # FWD: 如果此 tensor 是当前 module 的输入，不 resize（避免 nullptr）
+                do_resize = not (is_forward and tensor_id in input_tensor_ids)
+                self._wait_d2h_and_release(tensor_id, module_name, is_forward, first_wait, do_resize)
                 first_wait = False
         
         return hook
     
-    def _wait_d2h_and_release(self, tensor_id: int, module_name: str, is_forward: bool, need_stream_wait: bool = True):
+    def _collect_input_tensor_ids(self, inputs) -> Set[int]:
+        """从 inputs 中收集所有 tensor 的 id()"""
+        ids = set()
+        if isinstance(inputs, torch.Tensor):
+            ids.add(id(inputs))
+        elif isinstance(inputs, (tuple, list)):
+            for inp in inputs:
+                ids.update(self._collect_input_tensor_ids(inp))
+        return ids
+    
+    def _wait_d2h_and_release(self, tensor_id: int, module_name: str, is_forward: bool, need_stream_wait: bool = True, do_resize: bool = True):
         """等待 D2H 完成并释放显存 - MindSpeed 风格"""
         swap_tensor = self.swap_manager.get_swap_tensor(tensor_id)
         if swap_tensor is None:
@@ -359,16 +380,22 @@ class HookManager:
         if current_state == "d2h":
             direction = "FWD" if is_forward else "BWD"
             if self.debug:
-                print(f"[HOOK-DEBUG] {module_name}: [{direction}] waiting for D2H of tensor {tensor_id} (wait={need_stream_wait})...", flush=True)
+                print(f"[HOOK-DEBUG] {module_name}: [{direction}] waiting for D2H of tensor {tensor_id} (wait={need_stream_wait}, resize={do_resize})...", flush=True)
             
             # MindSpeed: wait_stream for first tensor, skip for rest in same layer
-            swap_tensor.wait_d2h_and_release(self.swap_manager.prefetch_stream, self.swap_manager.event_pool, need_stream_wait)
+            swap_tensor.wait_d2h_and_release(
+                self.swap_manager.prefetch_stream, 
+                self.swap_manager.event_pool, 
+                need_stream_wait,
+                do_resize
+            )
             
             if self.debug:
                 print(f"[HOOK-DEBUG] {module_name}: tensor {tensor_id} released", flush=True)
             
-            with self.swap_manager._lock:
-                self.swap_manager._stats["d2h_released"] += 1
+            if do_resize:
+                with self.swap_manager._lock:
+                    self.swap_manager._stats["d2h_released"] += 1
         
         elif self.debug and current_state == "host":
             print(f"[HOOK-DEBUG] {module_name}: tensor {tensor_id} already in host", flush=True)
