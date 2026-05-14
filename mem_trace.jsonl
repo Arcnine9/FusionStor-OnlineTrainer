@@ -1,2 +1,2 @@
-{"timestamp": 0.64, "phase": "batch_start", "allocated": 184.85, "reserved": 266.0, "inactive": 0.0, "tensor_count": 0, "swap_stats": null}
-{"timestamp": 116.61, "phase": "zero_grad", "allocated": 222.7, "reserved": 398.0, "inactive": 0.0, "tensor_count": 0, "swap_stats": {"d2h_launched": 0, "d2h_released": 0, "h2d_launched": 0, "h2d_waited": 0}}
+{"timestamp": 0.6, "phase": "batch_start", "allocated": 184.85, "reserved": 266.0, "inactive": 0.0, "tensor_count": 0, "swap_stats": null}
+{"timestamp": 133.49, "phase": "zero_grad", "allocated": 222.7, "reserved": 398.0, "inactive": 0.0, "tensor_count": 0, "swap_stats": {"d2h_launched": 0, "d2h_released": 0, "h2d_launched": 0, "h2d_waited": 0}}
