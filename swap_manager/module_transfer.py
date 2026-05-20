@@ -178,23 +178,37 @@ def replace_functional(model: nn.Module, verbose: bool = False) -> nn.Module:
             if verbose:
                 print(f"[FX] Replaced F.avg_pool2d at {node.name}")
 
+    # ---------- 补充：将 nn.ReLU(inplace=True) / nn.ReLU6(inplace=True) 替换为独立可 hook 的 ReLU ----------
+    # 关键：ResNet Bottleneck 中 self.relu 被调用 3 次，递归属性替换会让 3 次调用仍共享同一实例，
+    # 导致 module-level hook 只能捕获第 1 次输出。必须在 FX graph 层面为每个 call_module 节点
+    # 生成独立的 ReLU() 实例，才能真正定位三个独立 ReLU。
+    # 注意：要先收集全部目标节点再替换，否则先替换的节点会覆盖 submodule，导致后续同 target
+    # 的节点查询时类型已变，被错误跳过。
+    # ------------------------------------------------------------------------------------------------
+    relu_nodes_to_replace = []
+    for node in list(traced.graph.nodes):
+        if node.op == "call_module":
+            module = traced.get_submodule(node.target)
+            if isinstance(module, (nn.ReLU, nn.ReLU6)) and getattr(module, 'inplace', False):
+                relu_nodes_to_replace.append(node)
+
+    inplace_relu_replaced = 0
+    for node in relu_nodes_to_replace:
+        # node.target 可能包含 '.'（如 layer1.0.relu），add_module 不允许，替换为 '_'
+        safe_target = node.target.replace('.', '_')
+        new_name = f"{safe_target}_fx_{node.name}"
+        traced.add_module(new_name, ReLU())
+        with traced.graph.inserting_before(node):
+            new_node = traced.graph.call_module(new_name, args=node.args, kwargs=node.kwargs)
+        node.replace_all_uses_with(new_node)
+        traced.graph.erase_node(node)
+        inplace_relu_replaced += 1
+        if verbose:
+            print(f"[FX] Replaced {node.target} at {node.name} with {new_name}")
+
     traced.recompile()
-
-    # ---------- 补充：将 nn.ReLU(inplace=True) / nn.ReLU6(inplace=True) 替换为可 hook 的 ReLU ----------
-    # 离线分析将这些 inplace ReLU 视为普通可 hook 的显式模块，在线需保持结构一致
-    def _replace_inplace_relu(module: nn.Module) -> int:
-        count = 0
-        for name, child in list(module.named_children()):
-            if isinstance(child, (nn.ReLU, nn.ReLU6)) and getattr(child, 'inplace', False):
-                setattr(module, name, ReLU())
-                count += 1
-            else:
-                count += _replace_inplace_relu(child)
-        return count
-
-    inplace_relu_replaced = _replace_inplace_relu(traced)
     if inplace_relu_replaced:
-        print(f"[FX] Replaced {inplace_relu_replaced} nn.ReLU(inplace=True) with hookable ReLU")
+        print(f"[FX] Replaced {inplace_relu_replaced} call_module ReLU(inplace=True) with independent hookable ReLU")
     # ------------------------------------------------------------------------------------------------
 
     # ===== 零文件验证：直接打印统计 =====

@@ -4,7 +4,7 @@ class_path: /models/train7_data/DNN_data/classes.txt  # 标签文件路径
 width: 224
 height: 224
 train:
-  epoch: 2  # 遍历数据集次数
+  epoch: 1  # 遍历数据集次数
   pre_epoch: 0  # 定义已经遍历数据集的次数
   batch_size: 128  # 批处理尺寸(batch_size)
   lr: 0.001  # 学习率
@@ -15,7 +15,7 @@ train:
   out_model_path: /models/train7_data/DNN_data/model  #  网络模型保存地址
   rotating: False # 训练过程是否进行图片随机旋转
   prof_path: /models/train7_data/DNN_data/prof  # 训练过程性能分析数据保存地址
-  hook_verbose: False  # 是否打印性能分析数据
+  hook_verbose: True  # 是否打印性能分析数据
   enable_vector_transfer: True  # 是否启用向量传输
   
 test:
