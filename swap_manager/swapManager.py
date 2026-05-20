@@ -76,12 +76,12 @@ class SwapTensor:
         
         # 在 prefetch stream 上执行 D2H
         with torch.npu.stream(prefetch_stream):
-            # NPU: non_blocking=True 可能触发内部错误，先用同步拷贝
-            self.cpu_buffer.copy_(self.tensor.data, non_blocking=False)
+            # 使用异步拷贝提升速度，依赖 event 机制保证数据一致性
+            self.cpu_buffer.copy_(self.tensor.data, non_blocking=True)
             self.d2h_event.record(prefetch_stream)
     
-    def wait_d2h_and_release(self, prefetch_stream, event_pool, need_stream_wait: bool = True, do_resize: bool = True):
-        """等待 D2H 完成并释放显存 - MindSpeed 风格: wait_stream + no_grad
+    def wait_d2h_and_release(self, prefetch_stream, event_pool, need_wait: bool = True, do_resize: bool = True):
+        """等待 D2H 完成并释放显存 - 只在调用点同步，不额外阻塞 default stream
         
         Args:
             do_resize: 是否执行 resize_(0)。如果调用者不确定 tensor 生命周期，
@@ -90,10 +90,9 @@ class SwapTensor:
         if self.stat != "d2h":
             return
         
-        if need_stream_wait and self.d2h_event is not None:
-            # MindSpeed: wait_stream ensures all prior ops on prefetch_stream finish
-            torch.npu.current_stream().wait_stream(prefetch_stream)
-            torch.npu.default_stream().wait_stream(prefetch_stream)
+        if need_wait and self.d2h_event is not None:
+            # 只 wait 当前计算流，不阻塞 default_stream，把同步延迟降到最低
+            torch.npu.current_stream().wait_event(self.d2h_event)
             event_pool.free(self.d2h_event)
             self.d2h_event = None
         
@@ -109,7 +108,7 @@ class SwapTensor:
         self.stat = "host"
     
     def launch_h2d(self, prefetch_stream, event_pool, flag=True):
-        """启动异步 H2D - MindSpeed 风格"""
+        """启动异步 H2D - 完全并行版：不等待计算流，让 H2D 与计算最大程度 overlap"""
         if self.stat != "host":
             return
         
@@ -121,23 +120,18 @@ class SwapTensor:
                 self.tensor.data.storage().resize_(self.storage_size)
                 self._released = False
             
-            # MindSpeed: record compute stream position, prefetch stream waits for it
-            backward_event = torch.npu.Event()
-            backward_event.record()
-            
             with torch.npu.stream(prefetch_stream):
-                prefetch_stream.wait_event(backward_event)
                 self.tensor.data.copy_(self.cpu_buffer, non_blocking=True)
                 self.h2d_event.record(prefetch_stream)
     
     def wait_h2d_finished(self, event_pool, need_wait: bool = True):
-        """等待 H2D 完成 - MindSpeed 风格: wait both current and default streams"""
+        """等待 H2D 完成 - 只在调用点精确同步，不额外阻塞 default stream"""
         if self.stat != "h2d":
             return
         
         if need_wait and self.h2d_event is not None:
+            # 只 wait 当前计算流，由 event 调度保证在真正用数据前调用本函数
             torch.npu.current_stream().wait_event(self.h2d_event)
-            torch.npu.default_stream().wait_event(self.h2d_event)
             event_pool.free(self.h2d_event)
             self.h2d_event = None
         

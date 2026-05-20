@@ -353,7 +353,7 @@ class HookManager:
                 ids.update(self._collect_input_tensor_ids(inp))
         return ids
     
-    def _wait_d2h_and_release(self, tensor_id: int, module_name: str, is_forward: bool, need_stream_wait: bool = True, do_resize: bool = True):
+    def _wait_d2h_and_release(self, tensor_id: int, module_name: str, is_forward: bool, need_wait: bool = True, do_resize: bool = True):
         swap_tensor = self.swap_manager.get_swap_tensor(tensor_id)
         if swap_tensor is None:
             if self.verbose:
@@ -365,7 +365,7 @@ class HookManager:
             direction = "FWD" if is_forward else "BWD"
             if self.debug:
                 print(f"[HOOK-DEBUG] {module_name}: [{direction}] waiting for D2H of tensor {tensor_id}...", flush=True)
-            swap_tensor.wait_d2h_and_release(self.swap_manager.prefetch_stream, self.swap_manager.event_pool, need_stream_wait, do_resize)
+            swap_tensor.wait_d2h_and_release(self.swap_manager.prefetch_stream, self.swap_manager.event_pool, need_wait, do_resize)
             if self.debug:
                 print(f"[HOOK-DEBUG] {module_name}: tensor {tensor_id} released", flush=True)
             if do_resize:
@@ -479,7 +479,7 @@ class HookManager:
         return hook
     
     def _launch_h2d_and_wait(self, tensor_id: int, module_name: str):
-        """启动 H2D 并等待完成 - MindSpeed 风格"""
+        """启动 H2D - 完全异步版：launch 后立即返回，wait 交由专门的 wait_h2d hook 处理"""
         swap_tensor = self.swap_manager.get_swap_tensor(tensor_id)
         if swap_tensor is None:
             if self.verbose:
@@ -508,22 +508,18 @@ class HookManager:
                 swap_tensor.tensor.data.storage().resize_(swap_tensor.storage_size)
                 swap_tensor._released = False
         
-        # 启动 H2D
+        # 启动 H2D，不等待，让后续计算与 H2D 并行
         swap_tensor.launch_h2d(
             self.swap_manager.prefetch_stream,
             self.swap_manager.event_pool,
             flag=False  # 已经 resize 过了
         )
         
-        # CRITICAL: wait for H2D to finish before backward consumes the tensor
-        swap_tensor.wait_h2d_finished(self.swap_manager.event_pool, need_wait=True)
-        
         if self.debug:
-            print(f"[HOOK-DEBUG] {module_name}: H2D completed for tensor {tensor_id}", flush=True)
+            print(f"[HOOK-DEBUG] {module_name}: H2D launched for tensor {tensor_id}", flush=True)
         
         with self.swap_manager._lock:
             self.swap_manager._stats["h2d_launched"] += 1
-            self.swap_manager._stats["h2d_waited"] += 1
     
     def remove_hooks(self):
         """移除所有 hooks"""
