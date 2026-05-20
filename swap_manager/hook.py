@@ -260,7 +260,7 @@ class HookManager:
             print(f"[HOOK] Setup complete. Wrapped {len(self._wrapped_modules)} modules.", flush=True)
     
     def _register_hooks(self):
-        """注册 forward 和 backward hooks，根据时间戳自动判断阶段"""
+        """注册 forward 和 backward hooks，支持所有事件类型×方向组合"""
         modules_with_events = set()
         for (module_name, event_type, is_forward) in self.module_events_directional.keys():
             modules_with_events.add(module_name)
@@ -271,93 +271,80 @@ class HookManager:
             if name not in modules_with_events:
                 continue
             
-            # 分别处理 Forward 和 Backward 事件
-            fwd_wait_d2h = self.module_events_directional.get((name, "wait_d2h", True), [])
-            bwd_wait_d2h = self.module_events_directional.get((name, "wait_d2h", False), [])
+            fwd_extract = self.module_events_directional.get((name, "extract", True), [])
             fwd_d2h = self.module_events_directional.get((name, "d2h", True), [])
-            bwd_h2d = self.module_events_directional.get((name, "h2d", False), [])
+            fwd_wait_d2h = self.module_events_directional.get((name, "wait_d2h", True), [])
+            fwd_h2d = self.module_events_directional.get((name, "h2d", True), [])
+            fwd_wait_h2d = self.module_events_directional.get((name, "wait_h2d", True), [])
             
-            # 1. Forward wait_d2h -> pre_forward_hook
-            if fwd_wait_d2h:
-                tids = [e.tensor_id for e in fwd_wait_d2h]
+            bwd_wait_d2h = self.module_events_directional.get((name, "wait_d2h", False), [])
+            bwd_d2h = self.module_events_directional.get((name, "d2h", False), [])
+            bwd_h2d = self.module_events_directional.get((name, "h2d", False), [])
+            bwd_wait_h2d = self.module_events_directional.get((name, "wait_h2d", False), [])
+            
+            fwd_pre = fwd_wait_d2h + fwd_h2d + fwd_wait_h2d
+            if fwd_pre:
+                tids = [e.tensor_id for e in fwd_pre]
+                etypes = [e.event_type for e in fwd_pre]
                 if self.verbose:
-                    print(f"[SETUP] {name}: FWD wait_d2h for tensors {tids}", flush=True)
-                pre_hook = module.register_forward_pre_hook(
-                    self._make_wait_d2h_hook(name, is_forward=True)
-                )
+                    print(f"[SETUP] {name}: FWD pre ({','.join(set(etypes))}) for tensors {tids}", flush=True)
+                pre_hook = module.register_forward_pre_hook(self._make_pre_forward_hook(name))
                 self._hooks.append(pre_hook)
             
-            # 2. Backward wait_d2h -> backward_hook (关键修复！)
-            if bwd_wait_d2h:
-                tids = [e.tensor_id for e in bwd_wait_d2h]
+            fwd_post = fwd_extract + fwd_d2h
+            if fwd_post:
+                tids = [e.tensor_id for e in fwd_post]
+                etypes = [e.event_type for e in fwd_post]
                 if self.verbose:
-                    print(f"[SETUP] {name}: BWD wait_d2h for tensors {tids}", flush=True)
-                bwd_hook = module.register_full_backward_hook(
-                    self._make_wait_d2h_hook(name, is_forward=False)
-                )
-                self._hooks.append(bwd_hook)
-            
-            # 3. Forward d2h -> forward_hook
-            if fwd_d2h:
-                tids = [e.tensor_id for e in fwd_d2h]
-                if self.verbose:
-                    print(f"[SETUP] {name}: FWD d2h for tensors {tids}", flush=True)
-                fwd_hook = module.register_forward_hook(
-                    self._make_forward_hook(name)
-                )
+                    print(f"[SETUP] {name}: FWD post ({','.join(set(etypes))}) for tensors {tids}", flush=True)
+                fwd_hook = module.register_forward_hook(self._make_forward_hook(name))
                 self._hooks.append(fwd_hook)
                 self._wrapped_modules.add(name)
             
-            # 4. Backward h2d -> backward_hook
-            if bwd_h2d:
-                tids = [e.tensor_id for e in bwd_h2d]
+            bwd_all = bwd_wait_d2h + bwd_d2h + bwd_h2d + bwd_wait_h2d
+            if bwd_all:
+                tids = [e.tensor_id for e in bwd_all]
+                etypes = [e.event_type for e in bwd_all]
                 if self.verbose:
-                    print(f"[SETUP] {name}: BWD h2d for tensors {tids}", flush=True)
-                bwd_hook = module.register_full_backward_hook(
-                    self._make_backward_hook(name)
-                )
+                    print(f"[SETUP] {name}: BWD ({','.join(set(etypes))}) for tensors {tids}", flush=True)
+                bwd_hook = module.register_full_backward_hook(self._make_backward_hook(name))
                 self._hooks.append(bwd_hook)
         
         print(f"[SETUP] Total {len(self._hooks)} hooks registered", flush=True)
     
-    def _make_wait_d2h_hook(self, module_name: str, is_forward: bool):
-        """
-        wait_d2h hook: 等待 D2H 完成并释放显存
-        FWD (pre_forward_hook): 检查 inputs，避免 resize 当前 module 还在使用的输入 tensor
-        BWD (backward_hook): 保守处理，只等待不 resize（backward 时 autograd 可能仍引用 tensor）
-        """
-        def hook(*args):
-            key_dir = (module_name, "wait_d2h", is_forward)
-            events = self.module_events_directional.get(key_dir, [])
-            if not events:
-                return
+    def _make_pre_forward_hook(self, module_name: str):
+        def hook(module, inputs):
+            input_tensor_ids = self._collect_input_tensor_ids(inputs)
             
-            tensor_ids = [ev.tensor_id for ev in events]
-            direction = "FWD" if is_forward else "BWD"
+            events = self.module_events_directional.get((module_name, "wait_d2h", True), [])
+            if events:
+                tensor_ids = [ev.tensor_id for ev in events]
+                if self.verbose:
+                    print(f"[HOOK] {module_name}: wait_d2h [FWD] for tensors {tensor_ids}", flush=True)
+                first_wait = True
+                for tensor_id in tensor_ids:
+                    do_resize = tensor_id not in input_tensor_ids
+                    self._wait_d2h_and_release(tensor_id, module_name, True, first_wait, do_resize)
+                    first_wait = False
             
-            if self.verbose:
-                print(f"[HOOK] {module_name}: wait_d2h [{direction}] for tensors {tensor_ids}", flush=True)
+            events = self.module_events_directional.get((module_name, "h2d", True), [])
+            if events:
+                tensor_ids = [ev.tensor_id for ev in events]
+                if self.verbose:
+                    print(f"[HOOK] {module_name}: h2d [FWD] for tensors {tensor_ids}", flush=True)
+                for tensor_id in tensor_ids:
+                    self._launch_h2d_and_wait(tensor_id, module_name)
             
-            # FWD pre_forward_hook: args = (module, inputs)
-            # BWD backward_hook: args = (module, grad_input, grad_output)
-            if is_forward and len(args) >= 2:
-                inputs = args[1]
-                input_tensor_ids = self._collect_input_tensor_ids(inputs)
-            else:
-                input_tensor_ids = set()
-            
-            # MindSpeed: one stream wait per layer, subsequent tensors skip wait
-            first_wait = True
-            for tensor_id in tensor_ids:
-                # FWD: 如果此 tensor 是当前 module 的输入，不 resize（避免 nullptr）
-                do_resize = not (is_forward and tensor_id in input_tensor_ids)
-                self._wait_d2h_and_release(tensor_id, module_name, is_forward, first_wait, do_resize)
-                first_wait = False
-        
+            events = self.module_events_directional.get((module_name, "wait_h2d", True), [])
+            if events:
+                tensor_ids = [ev.tensor_id for ev in events]
+                if self.verbose:
+                    print(f"[HOOK] {module_name}: wait_h2d [FWD] for tensors {tensor_ids}", flush=True)
+                for tensor_id in tensor_ids:
+                    self.swap_manager.wait_h2d_finished(tensor_id)
         return hook
     
     def _collect_input_tensor_ids(self, inputs) -> Set[int]:
-        """从 inputs 中收集所有 tensor 的 id()"""
         ids = set()
         if isinstance(inputs, torch.Tensor):
             ids.add(id(inputs))
@@ -367,68 +354,49 @@ class HookManager:
         return ids
     
     def _wait_d2h_and_release(self, tensor_id: int, module_name: str, is_forward: bool, need_stream_wait: bool = True, do_resize: bool = True):
-        """等待 D2H 完成并释放显存 - MindSpeed 风格"""
         swap_tensor = self.swap_manager.get_swap_tensor(tensor_id)
         if swap_tensor is None:
             if self.verbose:
                 direction = "FWD" if is_forward else "BWD"
                 print(f"[HOOK] {module_name}: tensor {tensor_id} not found for wait_d2h [{direction}], skip", flush=True)
             return
-        
         current_state = swap_tensor.stat
-        
         if current_state == "d2h":
             direction = "FWD" if is_forward else "BWD"
             if self.debug:
-                print(f"[HOOK-DEBUG] {module_name}: [{direction}] waiting for D2H of tensor {tensor_id} (wait={need_stream_wait}, resize={do_resize})...", flush=True)
-            
-            # MindSpeed: wait_stream for first tensor, skip for rest in same layer
-            swap_tensor.wait_d2h_and_release(
-                self.swap_manager.prefetch_stream, 
-                self.swap_manager.event_pool, 
-                need_stream_wait,
-                do_resize
-            )
-            
+                print(f"[HOOK-DEBUG] {module_name}: [{direction}] waiting for D2H of tensor {tensor_id}...", flush=True)
+            swap_tensor.wait_d2h_and_release(self.swap_manager.prefetch_stream, self.swap_manager.event_pool, need_stream_wait, do_resize)
             if self.debug:
                 print(f"[HOOK-DEBUG] {module_name}: tensor {tensor_id} released", flush=True)
-            
             if do_resize:
                 with self.swap_manager._lock:
                     self.swap_manager._stats["d2h_released"] += 1
-        
         elif self.debug and current_state == "host":
             print(f"[HOOK-DEBUG] {module_name}: tensor {tensor_id} already in host", flush=True)
     
     def _make_forward_hook(self, module_name: str):
-        """forward hook: 捕获 output，启动 D2H"""
         def hook(module, inputs, output):
-            key_dir = (module_name, "d2h", True)  # Forward only
-            events = self.module_events_directional.get(key_dir, [])
-            if not events:
-                return
+            extract_events = self.module_events_directional.get((module_name, "extract", True), [])
+            if extract_events:
+                tensor_ids = [ev.tensor_id for ev in extract_events]
+                target_tensors = self._extract_tensors_from_output(output, len(tensor_ids))
+                if len(target_tensors) == len(tensor_ids):
+                    for tensor_id, tensor in zip(tensor_ids, target_tensors):
+                        self._extract_tensor(tensor_id, tensor, module_name)
+                elif self.verbose:
+                    print(f"[HOOK] {module_name}: extract extracted {len(target_tensors)} tensors but expected {len(tensor_ids)}", flush=True)
             
-            # 获取该模块对应的 tensor_ids
-            tensor_ids = [ev.tensor_id for ev in events]
-            
-            # 从 output 中提取需要迁移的 tensors
-            target_tensors = self._extract_tensors_from_output(output, len(tensor_ids))
-            
-            if len(target_tensors) != len(tensor_ids):
+            d2h_events = self.module_events_directional.get((module_name, "d2h", True), [])
+            if d2h_events:
+                tensor_ids = [ev.tensor_id for ev in d2h_events]
                 if self.verbose:
-                    print(f"[HOOK] {module_name}: extracted {len(target_tensors)} tensors but expected {len(tensor_ids)}", flush=True)
-                return
-            
-            # 为每个 tensor 创建 SwapTensor 并启动 D2H
-            for tensor_id, tensor in zip(tensor_ids, target_tensors):
-                self._launch_d2h(tensor_id, tensor, module_name)
-        
+                    print(f"[HOOK] {module_name}: d2h [FWD] for tensors {tensor_ids}", flush=True)
+                for tensor_id in tensor_ids:
+                    self._launch_d2h(tensor_id, module_name)
         return hook
     
     def _extract_tensors_from_output(self, output: Any, count: int) -> List[torch.Tensor]:
-        """从 output 中提取指定数量的 tensor"""
         tensors = []
-        
         if isinstance(output, torch.Tensor):
             if output.requires_grad:
                 tensors.append(output)
@@ -438,59 +406,76 @@ class HookManager:
                     break
                 if isinstance(o, torch.Tensor) and o.requires_grad:
                     tensors.append(o)
-        
         return tensors[:count]
     
-    def _launch_d2h(self, tensor_id: int, tensor: torch.Tensor, module_name: str):
-        """启动 D2H 迁移"""
-        # 检查是否已经创建过 SwapTensor
+    def _extract_tensor(self, tensor_id: int, tensor: torch.Tensor, module_name: str):
         existing = self.swap_manager.get_swap_tensor(tensor_id)
         if existing is not None:
-            if self.verbose:
-                print(f"[HOOK] {module_name}: tensor {tensor_id} already has SwapTensor", flush=True)
             return
-        
-        if self.debug:
-            print(f"[HOOK-DEBUG] {module_name}: d2h for tensor {tensor_id}, shape={tensor.shape}", flush=True)
-        
-        # 创建 SwapTensor
-        swap_tensor = self.swap_manager.create_swap_tensor(
-            tensor, tensor_id, module_name, "output"
-        )
-        
+        swap_tensor = self.swap_manager.create_swap_tensor(tensor, tensor_id, module_name, "output")
         if swap_tensor is None:
             print(f"[HOOK-ERROR] {module_name}: failed to create SwapTensor for {tensor_id}", flush=True)
             return
-        
-        # 启动 D2H
-        swap_tensor.launch_d2h(
-            self.swap_manager.prefetch_stream,
-            self.swap_manager.event_pool
-        )
-        
+        if self.debug:
+            print(f"[HOOK-DEBUG] {module_name}: extracted tensor {tensor_id}, shape={tensor.shape}", flush=True)
+    
+    def _launch_d2h(self, tensor_id: int, module_name: str):
+        swap_tensor = self.swap_manager.get_swap_tensor(tensor_id)
+        if swap_tensor is None:
+            if self.verbose:
+                print(f"[HOOK] {module_name}: tensor {tensor_id} not found for d2h, skip", flush=True)
+            return
+        if swap_tensor.stat != "init":
+            if self.verbose:
+                print(f"[HOOK] {module_name}: tensor {tensor_id} already in state {swap_tensor.stat}, skip d2h", flush=True)
+            return
+        if self.debug:
+            print(f"[HOOK-DEBUG] {module_name}: d2h for tensor {tensor_id}", flush=True)
+        swap_tensor.launch_d2h(self.swap_manager.prefetch_stream, self.swap_manager.event_pool)
         if self.debug:
             torch.npu.synchronize()
             print(f"[HOOK-DEBUG] {module_name}: D2H launched for tensor {tensor_id}", flush=True)
-        
         with self.swap_manager._lock:
             self.swap_manager._stats["d2h_launched"] += 1
     
     def _make_backward_hook(self, module_name: str):
-        """backward hook: 启动 H2D 并等待完成"""
         def hook(module, grad_input, grad_output):
-            key_dir = (module_name, "h2d", False)  # Backward only
-            events = self.module_events_directional.get(key_dir, [])
-            if not events:
-                return
-            
-            tensor_ids = [ev.tensor_id for ev in events]
-            
-            if self.verbose:
-                print(f"[HOOK] {module_name}: h2d for tensors {tensor_ids}", flush=True)
-            
-            for tensor_id in tensor_ids:
-                self._launch_h2d_and_wait(tensor_id, module_name)
-        
+            for event_type in ["wait_d2h", "d2h", "h2d", "wait_h2d"]:
+                events = self.module_events_directional.get((module_name, event_type, False), [])
+                if not events:
+                    continue
+                tensor_ids = [ev.tensor_id for ev in events]
+                
+                if event_type == "wait_d2h":
+                    if self.verbose:
+                        print(f"[HOOK] {module_name}: wait_d2h [BWD] for tensors {tensor_ids}", flush=True)
+                    first_wait = True
+                    for tensor_id in tensor_ids:
+                        self._wait_d2h_and_release(tensor_id, module_name, False, first_wait, True)
+                        first_wait = False
+                
+                elif event_type == "d2h":
+                    if self.verbose:
+                        print(f"[HOOK] {module_name}: d2h [BWD] for tensors {tensor_ids}", flush=True)
+                    target_tensors = self._extract_tensors_from_output(grad_output, len(tensor_ids))
+                    if len(target_tensors) == len(tensor_ids):
+                        for tensor_id, tensor in zip(tensor_ids, target_tensors):
+                            self._extract_tensor(tensor_id, tensor, module_name)
+                            self._launch_d2h(tensor_id, module_name)
+                    elif self.verbose:
+                        print(f"[HOOK] {module_name}: BWD d2h extracted {len(target_tensors)} tensors but expected {len(tensor_ids)}", flush=True)
+                
+                elif event_type == "h2d":
+                    if self.verbose:
+                        print(f"[HOOK] {module_name}: h2d [BWD] for tensors {tensor_ids}", flush=True)
+                    for tensor_id in tensor_ids:
+                        self._launch_h2d_and_wait(tensor_id, module_name)
+                
+                elif event_type == "wait_h2d":
+                    if self.verbose:
+                        print(f"[HOOK] {module_name}: wait_h2d [BWD] for tensors {tensor_ids}", flush=True)
+                    for tensor_id in tensor_ids:
+                        self.swap_manager.wait_h2d_finished(tensor_id)
         return hook
     
     def _launch_h2d_and_wait(self, tensor_id: int, module_name: str):
