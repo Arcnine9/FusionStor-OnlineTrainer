@@ -19,7 +19,7 @@ import torch.nn.functional as F
 import torch.fx as fx
 from typing import Optional, Union, List, Dict, Any
 
-__all__ = ['replace_functional', 'ReLU', 'Cat', 'Add']
+__all__ = ['replace_functional', 'disable_inplace_relu', 'ReLU', 'Cat', 'Add']
 
 import os, atexit
 _LOG_FX = None
@@ -31,6 +31,22 @@ def _get_fx_log():
         _LOG_FX = open(log_path, "w", buffering=1)
         atexit.register(lambda: _LOG_FX and _LOG_FX.close())
     return _LOG_FX
+
+# ---------- Inplace 同步工具 ----------
+def disable_inplace_relu(model: nn.Module) -> nn.Module:
+    """
+    将所有 inplace=True 的 ReLU / ReLU6 永久改为 inplace=False。
+    目的：与离线分析逻辑对齐（离线分析将 inplace ReLU 视为普通可 hook 的显式模块）。
+    """
+    count = 0
+    for module in model.modules():
+        if isinstance(module, (nn.ReLU, nn.ReLU6)) and getattr(module, 'inplace', False):
+            module.inplace = False
+            count += 1
+    if count:
+        print(f"[FX-SYNC] Disabled inplace for {count} ReLU/ReLU6 module(s) to align with offline analysis")
+    return model
+
 
 # ---------- 可 hook 的 Module ----------
 class ReLU(nn.Module):
@@ -164,11 +180,23 @@ def replace_functional(model: nn.Module, verbose: bool = False) -> nn.Module:
 
     traced.recompile()
 
-    # for node in traced.graph.nodes:
-    #     print(f"[DBG] 进入 call_function → {node.name}")
-    #     if "add" in str(node.target):
-    #         print(f"[DBG] 图里 add → {node.name} | target={node.target}")
-    
+    # ---------- 补充：将 nn.ReLU(inplace=True) / nn.ReLU6(inplace=True) 替换为可 hook 的 ReLU ----------
+    # 离线分析将这些 inplace ReLU 视为普通可 hook 的显式模块，在线需保持结构一致
+    def _replace_inplace_relu(module: nn.Module) -> int:
+        count = 0
+        for name, child in list(module.named_children()):
+            if isinstance(child, (nn.ReLU, nn.ReLU6)) and getattr(child, 'inplace', False):
+                setattr(module, name, ReLU())
+                count += 1
+            else:
+                count += _replace_inplace_relu(child)
+        return count
+
+    inplace_relu_replaced = _replace_inplace_relu(traced)
+    if inplace_relu_replaced:
+        print(f"[FX] Replaced {inplace_relu_replaced} nn.ReLU(inplace=True) with hookable ReLU")
+    # ------------------------------------------------------------------------------------------------
+
     # ===== 零文件验证：直接打印统计 =====
     add_cnt = sum(1 for m in traced.modules() if m.__class__.__name__ == 'Add')
     cat_cnt = sum(1 for m in traced.modules() if m.__class__.__name__ == 'Cat')

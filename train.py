@@ -78,7 +78,7 @@ print(f"[INIT] Debug mode: {args.debug}")
 # =========================
 # 显存硬限制（16GB / 64GB）
 # =========================
-target_memory_fraction = 14.0 / 64.0
+target_memory_fraction = 24.0 / 64.0
 if torch.npu.is_available():
     torch_npu.npu.set_per_process_memory_fraction(target_memory_fraction, device=device_id)
     print(f"[HARD LIMIT] NPU memory fraction set to {target_memory_fraction:.4f} (~{64*target_memory_fraction:.1f}GB/64GB)")
@@ -159,6 +159,8 @@ elif config["net"] == "ResNet101":
     net = ResNet.resnet101(num_classes=len(classes))
 elif config["net"] == "ResNet152":
     net = ResNet.resnet152(num_classes=len(classes))
+    from swap_manager import module_transfer
+    net = module_transfer.replace_functional(net, verbose=False)
 elif config["net"] == "InceptionV3":
     net = inception_v3(aux_logits=False, init_weights=True)
     from swap_manager import module_transfer
@@ -167,6 +169,7 @@ else:
     raise Exception("Unknown network")
 
 net = net.to(device)
+
 
 # ================= Swap / Hook =================
 from swap_manager import SwapManager, HookManager, HookManagerDebug
