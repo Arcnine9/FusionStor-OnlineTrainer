@@ -1,0 +1,1 @@
+[2026-05-28 10:59:00] 启动训练: python train.py --config ./Inception_config.yaml --mem-profile --sync-mode

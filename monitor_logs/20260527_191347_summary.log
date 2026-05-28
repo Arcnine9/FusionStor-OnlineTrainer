@@ -1,0 +1,28 @@
+[2026-05-27 19:13:49] 启动训练: python train.py --config Inception_config.yaml --mem-profile
+========== 监控汇总 ==========
+状态: COMPLETED
+开始时间: 2026-05-27 19:13:49
+结束时间: 2026-05-27 19:14:46
+持续时间: 57 秒
+训练退出码: 1
+
+--- CPU 内存统计 ---
+采样点数: 26
+平均使用率: 1.4%
+峰值使用率: 2.4%
+平均使用: 30069 MiB
+峰值使用: 50430 MiB
+
+--- NPU 0 HBM显存统计 ---
+采样点数: 26
+平均使用率: 4.6%
+峰值使用率: 22.8%
+平均使用: 3028 MB
+峰值使用: 14952 MB
+
+日志文件:
+  CPU 内存% : ./monitor_logs/20260527_191347_cpu_mem_pct.log
+  CPU 内存MiB: ./monitor_logs/20260527_191347_cpu_mem_abs.log
+  NPU 0 HBM% : ./monitor_logs/20260527_191347_gpu_mem_pct.log
+  NPU 0 HBM MB: ./monitor_logs/20260527_191347_gpu_mem_abs.log
+  汇总报告  : ./monitor_logs/20260527_191347_summary.log

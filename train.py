@@ -50,6 +50,8 @@ from mem_profiler import BatchMemProfiler, GlobalMemTracker
 parser = argparse.ArgumentParser(description='FusionStore Online Trainer')
 parser.add_argument('--debug', action='store_true', 
                     help='启用调试模式（同步等待，详细日志）')
+parser.add_argument('--sync-mode', action='store_true',
+                    help='启用完全同步迁移模式（launch_d2h/h2d 后立即阻塞，不依赖事件同步）')
 parser.add_argument('--config', type=str, default='./config.yaml',
                     help='配置文件路径')
 parser.add_argument('--mem-profile', action='store_true',
@@ -78,7 +80,7 @@ print(f"[INIT] Debug mode: {args.debug}")
 # =========================
 # 显存硬限制（16GB / 64GB）
 # =========================
-target_memory_fraction = 20.0 / 64.0
+target_memory_fraction = 24.0 / 64.0
 if torch.npu.is_available():
     torch_npu.npu.set_per_process_memory_fraction(target_memory_fraction, device=device_id)
     print(f"[HARD LIMIT] NPU memory fraction set to {target_memory_fraction:.4f} (~{64*target_memory_fraction:.1f}GB/64GB)")
@@ -193,7 +195,8 @@ if enable_vector_transfer:
         "prefetch.config",
         net,
         debug=args.debug,
-        verbose=hook_verbose
+        verbose=hook_verbose,
+        sync_mode=args.sync_mode
     )
     
     # 设置 hooks
