@@ -56,6 +56,14 @@ parser.add_argument('--config', type=str, default='./config.yaml',
                     help='配置文件路径')
 parser.add_argument('--mem-profile', action='store_true',
                     help='启用 batch 级显存分析（输出到 mem_trace.jsonl）')
+parser.add_argument('--pre-profiling', action='store_true', default=False,
+                    help='启用预分析（pre-profiling）：训练前对各层前向/反向时间进行采样，生成 hook_profiling.txt')
+parser.add_argument('--pre-profiling-config', type=str, default='pre_profiling/layers.config',
+                    help='pre-profiling 使用的 layers.config 路径（默认: pre_profiling/layers.config）')
+parser.add_argument('--pre-profiling-runs', type=int, default=5,
+                    help='pre-profiling 正式测量次数（默认: 5）')
+parser.add_argument('--pre-profiling-warmup', type=int, default=2,
+                    help='pre-profiling 预热次数（默认: 2）')
 args = parser.parse_args()
 
 # =========================
@@ -171,6 +179,33 @@ else:
     raise Exception("Unknown network")
 
 net = net.to(device)
+
+
+# ================= Pre-Profiling =================
+if args.pre_profiling:
+    print(f"\n{'='*60}")
+    print("[PRE-PROFILING] 启动预分析模式")
+    print(f"[PRE-PROFILING] 配置文件: {args.pre_profiling_config}")
+    print(f"[PRE-PROFILING] 测量次数: runs={args.pre_profiling_runs}, warmup={args.pre_profiling_warmup}")
+    print(f"{'='*60}")
+    
+    # 延迟导入，确保未开启 --pre-profiling 时代码路径完全一致
+    from pre_profiling.pre_profiling_v2 import run_pre_profiling
+    
+    run_pre_profiling(
+        model=net,
+        layer_config_path=args.pre_profiling_config,
+        output_path='pre_profiling/module_profiling.txt',
+        hook_output_path='pre_profiling/hook_profiling.txt',
+        device_id=device.index if torch.npu.is_available() else 0,
+        num_runs=args.pre_profiling_runs,
+        warmup=args.pre_profiling_warmup,
+        verbose=args.debug
+    )
+    
+    print(f"\n{'='*60}")
+    print("[PRE-PROFILING] 预分析完成，继续训练流程")
+    print(f"{'='*60}\n")
 
 
 # ================= Swap / Hook =================

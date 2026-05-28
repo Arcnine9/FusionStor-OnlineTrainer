@@ -1,45 +1,205 @@
 # <center>通过深度残差网络进行图像分类（pytorch网络多网络集成配置）</center>
 
 ## 简介
-本项目通过配置文件修改，实现pytorch的ResNet18, ResNet34, ResNet50, ResNet101, ResNet152网络更替，并通过代码实现自动生成识别所需的标签文件classes.txt（默认使用编码utf-8）。
-开发者只需要填写一些基本的元素如数据集地址，图像预处理大小，模型保存地址即可实现模型的训练和调用。
 
+本项目基于 PyTorch 实现多网络图像分类，支持 **NPU (Ascend)** 加速。开发者只需填写数据集地址、图像预处理大小、模型保存地址等基础配置，即可启动训练。
+
+### 支持的网络
+
+- ResNet 系列：ResNet18 / ResNet34 / ResNet50 / ResNet101 / ResNet152
+- InceptionV3
+
+### 关键特性
+
+1. **NPU (Ascend) 加速**：针对昇腾芯片优化，支持显存硬限制与异步数据传输
+2. **向量迁移 (Vector Transfer)**：通过 Module Hook 自动捕获输出张量，实现 GPU↔CPU 异步数据迁移，降低峰值显存占用
+3. **显存分析 (`--mem-profile`)**：Batch 级显存采样，输出 `mem_trace.jsonl` 用于分析各阶段显存峰值
+4. **层时间预采样 (`--pre-profiling`)**：训练前自动测量各层前向/反向传播时间，生成 `hook_profiling.txt` 供 C++ 离线分析器使用
+5. **FX 转换**：自动将 `F.relu`、`out+identity`、`F.max_pool2d` 等函数式操作封装为可 Hook 的 `nn.Module`，提升可观测性
+
+---
+
+## 环境要求
+
+- Python 3.7+
+- PyTorch + torch_npu（昇腾适配版）
+- torchvision
+- PyYAML
+- NPU 驱动与 CANN 环境
+
+确认 NPU 可用：
+```bash
+npu-smi info
+python -c "import torch; import torch_npu; print(torch.npu.is_available())"
+```
+
+---
 
 ## 配置文件
-```
+
+项目提供两个预设配置文件，分别对应不同模型：
+
+| 配置文件 | 模型 | 输入尺寸 |
+|----------|------|----------|
+| `Inception_config.yaml` | InceptionV3 | 299×299 |
+| `ResNet_config.yaml` | ResNet152 | 224×224 |
+
+### 配置示例（ResNet_config.yaml）
+
+```yaml
 # 配置
-net: ResNet50  # 网络模型选择(ResNet18, ResNet34, ResNet50, ResNet101, ResNet152)
-class_path: C:/***/classes.txt  # 标签文件路径
-width: 32
-height: 32
+net: ResNet152  # 网络模型选择(ResNet18, ResNet34, ResNet50, ResNet101, ResNet152, InceptionV3)
+class_path: /models/train7_data/DNN_data/classes.txt  # 标签文件路径
+width: 224
+height: 224
 train:
-  epoch: 135  # 遍历数据集次数
+  epoch: 5  # 遍历数据集次数
   pre_epoch: 0  # 定义已经遍历数据集的次数
-  batch_size: 256  # 批处理尺寸(batch_size)
-  lr: 0.1  # 学习率
-  train_data: C:/原图  # 训练集路径
-  test_data: C:/原图  # 训练集路径
-  is_gpu: False  # 是否使用gpu
-  num_workers: 8  # 并行处理数据进程数，根据显存大小自定义，显存越小work数越小
-  out_model_path: H:/***/model  #  网络模型保存地址
+  batch_size: 128  # 批处理尺寸(batch_size)
+  lr: 0.001  # 学习率
+  train_data: /models/train7_data/DNN_data  # 训练集路径
+  test_data: /models/train7_data/DNN_data  # 训练集路径
+  is_gpu: True  # 是否使用gpu
+  num_workers: 128  # 并行处理数据进程数
+  out_model_path: /models/train7_data/DNN_data/model  # 网络模型保存地址
+  rotating: False # 训练过程是否进行图片随机旋转
+  prof_path: /models/train7_data/DNN_data/prof  # 训练过程性能分析数据保存地址
+  hook_verbose: False  # 是否打印性能分析数据
+  enable_vector_transfer: True  # 是否启用向量传输
+
 test:
-  model_path: H:/***/net_181.pth  # 测试所用的模型路径
-  is_gpu: False  # 是否使用gpu
+  model_path: /models/train7_data/DNN_data/model  # 测试所用的模型路径
+  is_gpu: True  # 是否使用gpu
 ```
+
+### 配置项说明
+
+| 配置项 | 说明 |
+|--------|------|
+| `net` | 网络模型，可选 ResNet18/34/50/101/152、InceptionV3 |
+| `width` / `height` | 输入图像预处理尺寸 |
+| `train.epoch` | 总训练轮数 |
+| `train.batch_size` | 批大小 |
+| `train.enable_vector_transfer` | 是否启用向量迁移（Hook 系统） |
+| `train.hook_verbose` | 是否打印 Hook 详细日志 |
+| `train.out_model_path` | 模型保存目录（必须已存在） |
+
+---
 
 ## 训练
-```python
-# split_dataset.py
-# 该文件可对数据集进行测试集和训练集拆分 
 
-# 修改配置文件config.yaml后运行train.py脚本即可
-python3 train.py
+### 基础训练
+
+```bash
+# 使用 ResNet152 配置
+python train.py --config ResNet_config.yaml
+
+# 使用 InceptionV3 配置
+python train.py --config Inception_config.yaml
 ```
 
+### 命令行参数
+
+| 参数 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `--config` | str | `./config.yaml` | 配置文件路径 |
+| `--debug` | flag | `False` | 启用调试模式（同步等待，详细日志） |
+| `--sync-mode` | flag | `False` | 启用完全同步迁移模式（launch_d2h/h2d 后立即阻塞） |
+| `--mem-profile` | flag | `False` | 启用 batch 级显存分析（输出到 `mem_trace.jsonl`） |
+| `--pre-profiling` | flag | `False` | 启用预分析：训练前对各层前向/反向时间采样 |
+| `--pre-profiling-config` | str | `pre_profiling/layers.config` | pre-profiling 使用的层配置文件 |
+| `--pre-profiling-runs` | int | `5` | pre-profiling 正式测量次数 |
+| `--pre-profiling-warmup` | int | `2` | pre-profiling 预热次数 |
+
+### 进阶示例
+
+**1. 调试模式（同步 + 详细日志）**
+```bash
+python train.py --config ResNet_config.yaml --debug --sync-mode
+```
+
+**2. 显存分析**
+```bash
+python train.py --config ResNet_config.yaml --mem-profile
+```
+分析结果输出到 `mem_trace.jsonl`，包含每个 batch 的 `zero_grad`、`fwd_peak`、`fwd_post`、`bwd_peak`、`clear` 五个采样点。
+
+**3. 训练前预采样（Pre-Profiling）**
+```bash
+python train.py --config ResNet_config.yaml \
+    --pre-profiling \
+    --pre-profiling-config pre_profiling/layers.config \
+    --pre-profiling-runs 5 \
+    --pre-profiling-warmup 2
+```
+- 采样完成后自动进入训练流程
+- 结果输出到 `pre_profiling/module_profiling.txt`（详细）和 `pre_profiling/hook_profiling.txt`（供 C++ 离线分析）
+
+**4. 全功能开启（调试 + 显存分析 + 预采样）**
+```bash
+python train.py --config ResNet_config.yaml \
+    --debug --sync-mode --mem-profile \
+    --pre-profiling --pre-profiling-runs 1 --pre-profiling-warmup 1
+```
+
+### 数据集拆分
+
+```bash
+python split_dataset.py
+```
+该脚本可对数据集进行训练集和测试集拆分。
+
+---
+
+## 向量迁移与 Hook 系统
+
+当 `enable_vector_transfer: True` 时，训练流程会自动：
+
+1. **FX 转换**：通过 `swap_manager.module_transfer.replace_functional` 将函数式操作（如 `F.relu`、`out+identity`）替换为可 Hook 的 `nn.Module`
+2. **注册 Hooks**：`HookManager` 为指定模块注册 forward hook，捕获输出张量
+3. **异步迁移**：`SwapManager` 管理张量生命周期，在 forward 后将张量异步迁移到 CPU，backward 前迁回 NPU，降低峰值显存
+4. **事件同步**：通过 NPU 事件（event）保证迁移与计算的正确时序
+
+Hook 系统支持的模块类型：
+- `nn.Conv2d`, `nn.Linear`, `nn.BatchNorm2d`
+- `nn.ReLU`, `nn.ReLU6`, `nn.LeakyReLU`
+- `nn.MaxPool2d`, `nn.AdaptiveAvgPool2d`
+- FX 替换后的自定义模块：`ReLU`, `Add`, `Cat`, `AvgPool2d`, `MaxPool2d`
+
+---
+
+## Pre-Profiling（层时间预采样）
+
+为配合 OfflineReducer 进行离线内存分析，需要预先测量各层的前向/反向传播时间。
+
+### 快速命令（独立运行）
+
+```bash
+cd pre_profiling
+
+# 1. 准备 layers.config（必须使用 hook_id 正确的 layers_end.config）
+cp ../../OfflineReducer/results/ResNet152/Ascend/statistics/layers_end.config ./layers.config
+
+# 2. 运行预采样（快速验证模式）
+python pre_profiling_v2.py layers.config \
+    --model resnet152 \
+    --device 7 \
+    --runs 1 \
+    --warmup 1 \
+    --hook-output hook_profiling.txt
+
+# 3. 生成的 hook_profiling.txt 可直接供 OfflineReducer 使用
+```
+
+更多参数与说明见 [`pre_profiling/readme.md`](pre_profiling/readme.md)。
+
+---
+
 ## 测试主要代码解析（可根据自己的需求自行修改）
+
 ```python
 """遍历文件夹"""
-root = "H:/geetest_word_label/notfind/***"  # 需要测试的图片文件夹地址
+root = "H:/geetest_word_label/notfind/**"  # 需要测试的图片文件夹地址
 
 with torch.no_grad():
     for dirpath, dirnames, filenames in os.walk(root):
@@ -55,37 +215,44 @@ with torch.no_grad():
             cv2.waitKey()
 ```
 
+---
+
 ## 数据集说明
+
 ```
 data
 ├── 阿
-   └── 1.jpg
-   └── 2.jpg
-   └── 3.jpg
-   └── ...
-   └── 99.jpg
+│   └── 1.jpg
+│   └── 2.jpg
+│   └── 3.jpg
+│   └── ...
+│   └── 99.jpg
 ├── 你
-   └── 1.jpg
-   └── 2.jpg
-   └── 3.jpg
-   └── ...
-   └── 99.jpg
+│   └── 1.jpg
+│   └── 2.jpg
+│   └── 3.jpg
+│   └── ...
+│   └── 99.jpg
 ├── 我
-   └── 1.jpg
-   └── 2.jpg
-   └── 3.jpg
-   └── ...
-   └── 99.jpg
+│   └── 1.jpg
+│   └── 2.jpg
+│   └── 3.jpg
+│   └── ...
+│   └── 99.jpg
 ├── ...
-|
-├── 在
-   └── 1.jpg
-   └── 2.jpg
-   └── 3.jpg
-   └── ...
-   └── 99.jpg
+│
+└── 在
+    └── 1.jpg
+    └── 2.jpg
+    └── 3.jpg
+    └── ...
+    └── 99.jpg
 ```
+
 本项目提供网络公开的易盾单文子数据集（链接：https://pan.baidu.com/s/1wl45A1ikrd8qQ9cs4AoKjQ  提取码：oqzv）
 
+---
+
 ## 项目声明
+
 本项目提供一种基于残差神经网络进行图像分类的技术实战。项目仅供与个人研究，请勿进行商业操作或攻击网站。
