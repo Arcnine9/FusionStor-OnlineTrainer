@@ -76,8 +76,8 @@ class SwapTensor:
         
         # 在 prefetch stream 上执行 D2H
         with torch.npu.stream(prefetch_stream):
-            # ★ 关键：使用 .data 绕过 autograd 跟踪，但 storage 修改仍然生效
-            self.cpu_buffer.copy_(self.tensor.data, non_blocking=True)
+            # PyTorch 2.1+ 中 .data 已弃用，直接用 tensor 并在 no_grad 下操作
+            self.cpu_buffer.copy_(self.tensor, non_blocking=True)
             self.d2h_event.record(prefetch_stream)
     
     def wait_d2h_and_release(self, need_wait: bool = True):
@@ -101,8 +101,8 @@ class SwapTensor:
             self.d2h_event = None
         
         with torch.no_grad():
-            if self.tensor.data.storage().size() > 0:
-                self.tensor.data.storage().resize_(0)
+            if self.tensor.storage().size() > 0:
+                self.tensor.storage().resize_(0)
                 self._released = True
         self.stat = "host"
     
@@ -125,12 +125,12 @@ class SwapTensor:
         self.h2d_event = event_pool.alloc()
         
         with torch.no_grad():
-            if flag and self.tensor.data.storage().size() == 0:
-                self.tensor.data.storage().resize_(self.storage_size)
+            if flag and self.tensor.storage().size() == 0:
+                self.tensor.storage().resize_(self.storage_size)
                 self._released = False
             
             with torch.npu.stream(prefetch_stream):
-                self.tensor.data.copy_(self.cpu_buffer, non_blocking=True)
+                self.tensor.copy_(self.cpu_buffer, non_blocking=True)
                 self.h2d_event.record(prefetch_stream)
     
     def wait_h2d_finished(self, need_wait: bool = True):
@@ -221,8 +221,8 @@ class SwapManager:
                 if not old_st._released and old_st.tensor is not None:
                     try:
                         with torch.no_grad():
-                            if old_st.tensor.data.storage().size() > 0:
-                                old_st.tensor.data.storage().resize_(0)
+                            if old_st.tensor.storage().size() > 0:
+                                old_st.tensor.storage().resize_(0)
                     except:
                         pass
         
@@ -270,8 +270,8 @@ class SwapManager:
                 if not swap_tensor._released and swap_tensor.tensor is not None:
                     try:
                         with torch.no_grad():
-                            if swap_tensor.tensor.data.storage().size() > 0:
-                                swap_tensor.tensor.data.storage().resize_(0)
+                            if swap_tensor.tensor.storage().size() > 0:
+                                swap_tensor.tensor.storage().resize_(0)
                     except:
                         pass
             

@@ -373,8 +373,8 @@ class HookManager:
             
             # ★ 关键修改：使用 .data 绕过 autograd 版本检查，但 storage 修改仍然生效
             with torch.no_grad():
-                if swap_tensor.tensor.data.storage().size() > 0:
-                    swap_tensor.tensor.data.storage().resize_(0)
+                if swap_tensor.tensor.storage().size() > 0:
+                    swap_tensor.tensor.storage().resize_(0)
             
             swap_tensor.stat = "host"
             swap_tensor._released = True
@@ -453,7 +453,7 @@ class HookManager:
         if self.sync_mode:
             # Sync 模式：直接在 current_stream 上做同步 copy，不用 prefetch_stream/event
             with torch.no_grad():
-                swap_tensor.cpu_buffer.copy_(swap_tensor.tensor.data, non_blocking=False)
+                swap_tensor.cpu_buffer.copy_(swap_tensor.tensor, non_blocking=False)
             swap_tensor.stat = "d2h"
             if self.debug:
                 torch.npu.synchronize()
@@ -511,8 +511,8 @@ class HookManager:
             
             # ★ 关键修改：使用 .data 绕过 autograd 检测
             with torch.no_grad():
-                if swap_tensor.tensor.data.storage().size() > 0:
-                    swap_tensor.tensor.data.storage().resize_(0)
+                if swap_tensor.tensor.storage().size() > 0:
+                    swap_tensor.tensor.storage().resize_(0)
             
             swap_tensor.stat = "host"
             swap_tensor._released = True
@@ -527,14 +527,14 @@ class HookManager:
         
         # 恢复显存（如果已释放）- 使用 .data 绕过 autograd
         with torch.no_grad():
-            if swap_tensor.tensor.data.storage().size() == 0:
-                swap_tensor.tensor.data.storage().resize_(swap_tensor.storage_size)
+            if swap_tensor.tensor.storage().size() == 0:
+                swap_tensor.tensor.storage().resize_(swap_tensor.storage_size)
                 swap_tensor._released = False
         
         if self.sync_mode:
             # Sync 模式：直接在 current_stream 上做同步 copy，不用 prefetch_stream/event
             with torch.no_grad():
-                swap_tensor.tensor.data.copy_(swap_tensor.cpu_buffer, non_blocking=False)
+                swap_tensor.tensor.copy_(swap_tensor.cpu_buffer, non_blocking=False)
             swap_tensor.stat = "device"
             if self.debug:
                 torch.npu.synchronize()
