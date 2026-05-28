@@ -86,12 +86,15 @@ print(f"[INIT] Using device: {device}")
 print(f"[INIT] Debug mode: {args.debug}")
 
 # =========================
-# 显存硬限制（16GB / 64GB）
+# 显存硬限制（可选，通过 config 配置）
 # =========================
-target_memory_fraction = 24.0 / 64.0
 if torch.npu.is_available():
-    torch_npu.npu.set_per_process_memory_fraction(target_memory_fraction, device=device_id)
-    print(f"[HARD LIMIT] NPU memory fraction set to {target_memory_fraction:.4f} (~{64*target_memory_fraction:.1f}GB/64GB)")
+    target_memory_fraction = config["train"].get("memory_fraction")
+    if target_memory_fraction is not None:
+        torch_npu.npu.set_per_process_memory_fraction(target_memory_fraction, device=device_id)
+        print(f"[HARD LIMIT] NPU memory fraction set to {target_memory_fraction:.4f} (~{64*target_memory_fraction:.1f}GB/64GB)")
+    else:
+        print("[HARD LIMIT] 未配置 memory_fraction，不设置显存上限")
 
 if not os.path.exists(config["train"]["out_model_path"]):
     raise Exception("模型保存路径不存在")
@@ -225,9 +228,11 @@ if enable_vector_transfer:
     # 根据是否 debug 选择 HookManager 类型
     HookManagerClass = HookManagerDebug if args.debug else HookManager
     
+    prefetch_config_path = config["train"].get("prefetch_config", "prefetch.config")
+    
     hook_manager = HookManagerClass(
         swap_manager,
-        "prefetch.config",
+        prefetch_config_path,
         net,
         debug=args.debug,
         verbose=hook_verbose,
