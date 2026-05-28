@@ -17,7 +17,7 @@ train:
   prof_path: /models/train7_data/DNN_data/prof  # 训练过程性能分析数据保存地址
   hook_verbose: False  
   enable_vector_transfer: True  # 是否启用向量传输
-  
+  memory_fraction: 0.25
 test:
   model_path: /models/train7_data/DNN_data/model  # 测试所用的模型路径
   is_gpu: True  # 是否使用gpu
