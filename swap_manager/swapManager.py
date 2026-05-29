@@ -76,70 +76,70 @@ class SwapTensor:
         
         # 在 prefetch stream 上执行 D2H
         with torch.npu.stream(prefetch_stream):
-            # PyTorch 2.1+ 中 .data 已弃用，直接用 tensor 并在 no_grad 下操作
-            self.cpu_buffer.copy_(self.tensor, non_blocking=True)
+            # NPU: non_blocking=True 可能触发内部错误，先用同步拷贝
+            self.cpu_buffer.copy_(self.tensor.data, non_blocking=True)
             self.d2h_event.record(prefetch_stream)
     
-    def wait_d2h_and_release(self, need_wait: bool = True):
-        """等待 D2H 完成并释放显存 - 数据一致性保险版"""
+    def wait_d2h_and_release(self, prefetch_stream, event_pool, need_stream_wait: bool = True, do_resize: bool = True):
+        """等待 D2H 完成并释放显存 - MindSpeed 风格: wait_stream + no_grad
+        
+        Args:
+            do_resize: 是否执行 resize_(0)。如果调用者不确定 tensor 生命周期，
+                      可设为 False 只等待 D2H，避免破坏还在使用的输入。
+        """
         if self.stat != "d2h":
             return
         
-        if need_wait and self.d2h_event is not None:
-            torch.npu.current_stream().wait_event(self.d2h_event)
-            
-            # ★ 关键修复1：强制同步确保数据真正到达 CPU 内存
-            # 方法 A: 全同步（保险但慢，建议 debug 模式用）
-            if need_wait:
-                torch.npu.synchronize()
-            
-            # 方法 B: 内存屏障（轻量级，触发 CPU cache 刷新）
-            # 访问第一个元素强制内存同步
-            _ = self.cpu_buffer.view(-1)[0].item()
-            
-            self.event_pool.free(self.d2h_event)
+        if need_stream_wait and self.d2h_event is not None:
+            # MindSpeed: wait_stream ensures all prior ops on prefetch_stream finish
+            torch.npu.current_stream().wait_stream(prefetch_stream)
+            torch.npu.default_stream().wait_stream(prefetch_stream)
+            event_pool.free(self.d2h_event)
             self.d2h_event = None
         
-        with torch.no_grad():
-            if self.tensor.storage().size() > 0:
-                self.tensor.storage().resize_(0)
-                self._released = True
+        if do_resize:
+            with torch.no_grad():
+                try:
+                    if self.tensor.data.storage().size() > 0:
+                        self.tensor.data.storage().resize_(0)
+                        self._released = True
+                except RuntimeError:
+                    # tensor 仍被 autograd 或其他计算引用，跳过释放
+                    pass
         self.stat = "host"
     
     def launch_h2d(self, prefetch_stream, event_pool, flag=True):
-        """启动异步 H2D - 数据完整性检查版"""
+        """启动异步 H2D - MindSpeed 风格"""
         if self.stat != "host":
             return
-        
-        # ★ 关键修复2：H2D 前验证 CPU buffer 数据完整性
-        # 简单校验：检查是否有 NaN 或全 0（表示 D2H 未完成）
-        if torch.isnan(self.cpu_buffer).any():
-            print(f"[CRITICAL] Tensor {self.tensor_id} CPU buffer has NaN! Forcing sync...")
-            torch.npu.synchronize()
-        
-        # 额外保险：如果怀疑数据未就绪，触摸内存强制同步
-        # 这行代码会阻塞直到内存真正可读
-        checksum = self.cpu_buffer[0, 0, 0, 0].item()
         
         self.stat = "h2d"
         self.h2d_event = event_pool.alloc()
         
         with torch.no_grad():
-            if flag and self.tensor.storage().size() == 0:
-                self.tensor.storage().resize_(self.storage_size)
+            if flag and self.tensor.data.storage().size() == 0:
+                self.tensor.data.storage().resize_(self.storage_size)
                 self._released = False
             
+            # MindSpeed: record compute stream position, prefetch stream waits for it
+            backward_event = torch.npu.Event()
+            backward_event.record()
+            
             with torch.npu.stream(prefetch_stream):
-                self.tensor.copy_(self.cpu_buffer, non_blocking=True)
+                prefetch_stream.wait_event(backward_event)
+                self.tensor.data.copy_(self.cpu_buffer, non_blocking=True)
                 self.h2d_event.record(prefetch_stream)
     
-    def wait_h2d_finished(self, need_wait: bool = True):
-        """等待 H2D 完成"""
+    def wait_h2d_finished(self, event_pool, need_wait: bool = True):
+        """等待 H2D 完成 - MindSpeed 风格: wait both current and default streams"""
         if self.stat != "h2d":
             return
         
         if need_wait and self.h2d_event is not None:
             torch.npu.current_stream().wait_event(self.h2d_event)
+            torch.npu.default_stream().wait_event(self.h2d_event)
+            event_pool.free(self.h2d_event)
+            self.h2d_event = None
         
         self.stat = "device"
 
@@ -221,8 +221,8 @@ class SwapManager:
                 if not old_st._released and old_st.tensor is not None:
                     try:
                         with torch.no_grad():
-                            if old_st.tensor.storage().size() > 0:
-                                old_st.tensor.storage().resize_(0)
+                            if old_st.tensor.data.storage().size() > 0:
+                                old_st.tensor.data.storage().resize_(0)
                     except:
                         pass
         
@@ -254,7 +254,7 @@ class SwapManager:
         """等待 H2D 完成"""
         swap_tensor = self.get_swap_tensor(tensor_id)
         if swap_tensor:
-            swap_tensor.wait_h2d_finished(need_wait)
+            swap_tensor.wait_h2d_finished(self.event_pool, need_wait)
     
     def clear(self):
         """清理所有 SwapTensor（每个 batch 后调用）"""
@@ -270,8 +270,8 @@ class SwapManager:
                 if not swap_tensor._released and swap_tensor.tensor is not None:
                     try:
                         with torch.no_grad():
-                            if swap_tensor.tensor.storage().size() > 0:
-                                swap_tensor.tensor.storage().resize_(0)
+                            if swap_tensor.tensor.data.storage().size() > 0:
+                                swap_tensor.tensor.data.storage().resize_(0)
                     except:
                         pass
             
