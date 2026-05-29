@@ -80,8 +80,8 @@ class SwapTensor:
             self.cpu_buffer.copy_(self.tensor.data, non_blocking=True)
             self.d2h_event.record(prefetch_stream)
     
-    def wait_d2h_and_release(self, prefetch_stream, event_pool, need_stream_wait: bool = True, do_resize: bool = True):
-        """等待 D2H 完成并释放显存 - MindSpeed 风格: wait_stream + no_grad
+    def wait_d2h_and_release(self, prefetch_stream, event_pool, need_wait: bool = True, do_resize: bool = True):
+        """等待 D2H 完成并释放显存 - 轻量同步版：只 wait 当前流
         
         Args:
             do_resize: 是否执行 resize_(0)。如果调用者不确定 tensor 生命周期，
@@ -90,10 +90,9 @@ class SwapTensor:
         if self.stat != "d2h":
             return
         
-        if need_stream_wait and self.d2h_event is not None:
-            # MindSpeed: wait_stream ensures all prior ops on prefetch_stream finish
-            torch.npu.current_stream().wait_stream(prefetch_stream)
-            torch.npu.default_stream().wait_stream(prefetch_stream)
+        if need_wait and self.d2h_event is not None:
+            # 只 wait 当前计算流，不阻塞 default_stream，减少同步开销
+            torch.npu.current_stream().wait_event(self.d2h_event)
             event_pool.free(self.d2h_event)
             self.d2h_event = None
         
@@ -131,13 +130,13 @@ class SwapTensor:
                 self.h2d_event.record(prefetch_stream)
     
     def wait_h2d_finished(self, event_pool, need_wait: bool = True):
-        """等待 H2D 完成 - MindSpeed 风格: wait both current and default streams"""
+        """等待 H2D 完成 - 轻量同步版：只 wait 当前流"""
         if self.stat != "h2d":
             return
         
         if need_wait and self.h2d_event is not None:
+            # 只 wait 当前计算流，不阻塞 default_stream，减少同步开销
             torch.npu.current_stream().wait_event(self.h2d_event)
-            torch.npu.default_stream().wait_event(self.h2d_event)
             event_pool.free(self.h2d_event)
             self.h2d_event = None
         

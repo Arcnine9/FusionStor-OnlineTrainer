@@ -318,6 +318,17 @@ class HookManager:
                     self._make_backward_hook(name)
                 )
                 self._hooks.append(bwd_hook)
+            
+            # 5. Backward wait_h2d -> backward_hook
+            bwd_wait_h2d = self.module_events_directional.get((name, "wait_h2d", False), [])
+            if bwd_wait_h2d:
+                tids = [e.tensor_id for e in bwd_wait_h2d]
+                if self.verbose:
+                    print(f"[SETUP] {name}: BWD wait_h2d for tensors {tids}", flush=True)
+                bwd_hook = module.register_full_backward_hook(
+                    self._make_wait_h2d_hook(name)
+                )
+                self._hooks.append(bwd_hook)
         
         print(f"[SETUP] Total {len(self._hooks)} hooks registered", flush=True)
     
@@ -367,8 +378,8 @@ class HookManager:
                 ids.update(self._collect_input_tensor_ids(inp))
         return ids
     
-    def _wait_d2h_and_release(self, tensor_id: int, module_name: str, is_forward: bool, need_stream_wait: bool = True, do_resize: bool = True):
-        """等待 D2H 完成并释放显存 - MindSpeed 风格"""
+    def _wait_d2h_and_release(self, tensor_id: int, module_name: str, is_forward: bool, need_wait: bool = True, do_resize: bool = True):
+        """等待 D2H 完成并释放显存"""
         swap_tensor = self.swap_manager.get_swap_tensor(tensor_id)
         if swap_tensor is None:
             if self.verbose:
@@ -381,13 +392,12 @@ class HookManager:
         if current_state == "d2h":
             direction = "FWD" if is_forward else "BWD"
             if self.debug:
-                print(f"[HOOK-DEBUG] {module_name}: [{direction}] waiting for D2H of tensor {tensor_id} (wait={need_stream_wait}, resize={do_resize})...", flush=True)
+                print(f"[HOOK-DEBUG] {module_name}: [{direction}] waiting for D2H of tensor {tensor_id} (wait={need_wait}, resize={do_resize})...", flush=True)
             
-            # MindSpeed: wait_stream for first tensor, skip for rest in same layer
             swap_tensor.wait_d2h_and_release(
                 self.swap_manager.prefetch_stream, 
                 self.swap_manager.event_pool, 
-                need_stream_wait,
+                need_wait,
                 do_resize
             )
             
@@ -477,7 +487,7 @@ class HookManager:
             self.swap_manager._stats["d2h_launched"] += 1
     
     def _make_backward_hook(self, module_name: str):
-        """backward hook: 启动 H2D 并等待完成"""
+        """backward hook: 启动 H2D（不等待，wait 交给专门的 wait_h2d hook）"""
         def hook(module, grad_input, grad_output):
             key_dir = (module_name, "h2d", False)  # Backward only
             events = self.module_events_directional.get(key_dir, [])
@@ -490,12 +500,30 @@ class HookManager:
                 print(f"[HOOK] {module_name}: h2d for tensors {tensor_ids}", flush=True)
             
             for tensor_id in tensor_ids:
-                self._launch_h2d_and_wait(tensor_id, module_name)
+                self._launch_h2d(tensor_id, module_name)
         
         return hook
     
-    def _launch_h2d_and_wait(self, tensor_id: int, module_name: str):
-        """启动 H2D 并等待完成 - MindSpeed 风格"""
+    def _make_wait_h2d_hook(self, module_name: str):
+        """backward hook: 等待 H2D 完成"""
+        def hook(module, grad_input, grad_output):
+            key_dir = (module_name, "wait_h2d", False)
+            events = self.module_events_directional.get(key_dir, [])
+            if not events:
+                return
+            
+            tensor_ids = [ev.tensor_id for ev in events]
+            
+            if self.verbose:
+                print(f"[HOOK] {module_name}: wait_h2d for tensors {tensor_ids}", flush=True)
+            
+            for tensor_id in tensor_ids:
+                self.swap_manager.wait_h2d_finished(tensor_id)
+        
+        return hook
+    
+    def _launch_h2d(self, tensor_id: int, module_name: str):
+        """启动 H2D - 不等待，wait 由专门的 wait_h2d hook 处理"""
         swap_tensor = self.swap_manager.get_swap_tensor(tensor_id)
         if swap_tensor is None:
             if self.verbose:
@@ -524,22 +552,18 @@ class HookManager:
                 swap_tensor.tensor.data.storage().resize_(swap_tensor.storage_size)
                 swap_tensor._released = False
         
-        # 启动 H2D
+        # 启动 H2D，不等待，让后续计算与 H2D 并行
         swap_tensor.launch_h2d(
             self.swap_manager.prefetch_stream,
             self.swap_manager.event_pool,
             flag=False  # 已经 resize 过了
         )
         
-        # CRITICAL: wait for H2D to finish before backward consumes the tensor
-        swap_tensor.wait_h2d_finished(self.swap_manager.event_pool, need_wait=True)
-        
         if self.debug:
-            print(f"[HOOK-DEBUG] {module_name}: H2D completed for tensor {tensor_id}", flush=True)
+            print(f"[HOOK-DEBUG] {module_name}: H2D launched for tensor {tensor_id}", flush=True)
         
         with self.swap_manager._lock:
             self.swap_manager._stats["h2d_launched"] += 1
-            self.swap_manager._stats["h2d_waited"] += 1
     
     def remove_hooks(self):
         """移除所有 hooks"""
