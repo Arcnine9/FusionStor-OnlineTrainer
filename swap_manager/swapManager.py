@@ -252,8 +252,10 @@ class SwapManager:
     def wait_h2d_finished(self, tensor_id: int, need_wait: bool = True):
         """等待 H2D 完成"""
         swap_tensor = self.get_swap_tensor(tensor_id)
-        if swap_tensor:
+        if swap_tensor and swap_tensor.stat == "h2d":
             swap_tensor.wait_h2d_finished(self.event_pool, need_wait)
+            with self._lock:
+                self._stats["h2d_waited"] += 1
     
     def clear(self):
         """清理所有 SwapTensor（每个 batch 后调用）"""
