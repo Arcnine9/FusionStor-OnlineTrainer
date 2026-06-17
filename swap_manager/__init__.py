@@ -6,6 +6,7 @@
 from .swapManager import SwapManager, SwapTensor, EventPool
 from .hook import HookManager
 from .hook_debug import HookManagerDebug  # 调试版本（同步等待）
+from .npu_nvme_backend import NPUNVMEBackend  # NPU-NVMe SPDK 直通后端
 
 __all__ = [
     'SwapManager',

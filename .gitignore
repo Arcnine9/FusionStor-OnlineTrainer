@@ -4,3 +4,8 @@ extra-info/
 *.dump
 exception_info.*
 *.core
+
+# NPU kernel metadata generated at runtime
+kernel_meta/
+__pycache__/
+*.pyc

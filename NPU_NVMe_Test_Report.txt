@@ -1,0 +1,133 @@
+NPU-NVMe 直通路径接入 FusionStor 工作记录
+=============================================
+时间: 2026-06-11
+做这事的人: user8 ( assisted by Kimi )
+=============================================
+
+【背景】
+老板让把 npu-nvme 的 transfer API 接进 FusionStor/OnlineTrainer 的迁移系统，
+实现 NPU-SSD 直通。先不急着全量集成，搞个 tensor 粒度的小测试跑通就行。
+
+【我干了什么】
+
+1. 读代码、摸清两边底细
+   - npu-nvme 那头: C 库 libnpu_nvme.so，基于 SPDK 用户态驱动，
+     提供 write_batch/read_batch/write_batch_host/sync_meta_io 几个接口。
+     代码里是 MindSpore 风格，Python 层直接 ctypes 调 C。
+   - FusionStor 这头: PyTorch NPU (torch_npu)，SwapManager 用 cpu_buffer
+     做显存换入换出，通过 torch.npu.Event 做异步同步。
+
+2. 写了个 Python 封装层
+   文件: swap_manager/npu_nvme_backend.py
+   - 把 C 的 ctypes 调用包成 PyTorch tensor 友好的类 NPUNVMEBackend。
+   - write_tensor(tensor) -> 自动分片(>4MB切开)、4KB对齐、返回offset。
+   - read_tensor(tensor, offset) -> 从 NVMe DMA 读回 NPU 显存。
+   - write_host_tensor(tensor) -> CPU -> NVMe，供 metadata 落盘用。
+   - sync_meta_io(offset, buf, is_read) -> 512B 级别的同步小 IO。
+   - 内部 bump allocator 分配 NVMe 偏移，线程安全。
+
+3. 写测试脚本
+   文件: tests/test_npu_nvme_tensor.py
+   5 个 case:
+   - Test 1: Host CPU tensor 写 NVMe (smoke test)
+   - Test 2: NPU tensor -> NVMe -> NPU (round-trip，验证数据一致性)
+   - Test 3: 16MB 大 tensor，验证 4MB chunk 分片逻辑
+   - Test 4: 多个 tensor 顺序分配 offset，读回验证
+   - Test 5: sync_meta_io 512B 写后读回
+
+4. 写文档
+   - docs/NPU_NVMe_Tensor_Transfer_Test.md: 接口说明、测试方法、故障排查。
+   - docs/NPU_NVMe_Integration_Challenges.md: 记录适配过程中踩的坑，
+     包括框架差异、异步语义冲突、内存模型风险、调度系统不兼容等。
+
+5. 环境踩坑记录
+   - npu-nvme 的 example 之前已经能跑通 (sudo + LD_LIBRARY_PATH)。
+   - 但 FusionStor 侧 import torch_npu 在 sudo 下炸，报 tbe 缺失。
+   - 排查过程:
+     * 先以为是 LD_LIBRARY_PATH / PYTHONPATH 没传过去，改 run_test.sh。
+     * 再写 check_cann_env.py 诊断，发现 sudo 后 tbe 根本不存在。
+     * 进一步查，/usr/local/Ascend/ascend-toolkit/latest/python/site-packages/tbe
+       是个符号链接，指向 ../../../8.0.RC3/python/site-packages/tbe，
+       但目标目录没有。CANN 安装缺了 tbe 这个包。
+     * 这不是我能修的，系统级问题，得找管理员。
+
+【测试结果】
+
+2026-06-11 跑的:
+
+  sudo bash -c "
+      source /usr/local/Ascend/ascend-toolkit/set_env.sh
+      export PYTHONPATH=/home/user8/.local/lib/python3.9/site-packages:\$PYTHONPATH
+      /usr/bin/python tests/test_npu_nvme_tensor.py
+  "
+
+Host 侧:
+  [PASS] Test 1: write_host_tensor 成功，offset=0，耗时 ~0.3ms
+  [PASS] Test 5: sync_meta_io 写 offset=1048576，读回 "HelloFusionStor" 正确
+
+NPU 侧:
+  [SKIP] Test 2/3/4: torch.npu.set_device(0) 初始化失败，tbe 缺失，全部跳过。
+
+结论: Host -> NVMe 的写通路已经跑通；NPU DMA 通路的代码写完了，
+      但因为环境 tbe 缺失，还没实际上机验证。
+
+【遇到的具体问题】
+
+1. sudo 后 torch_npu 初始化炸
+   报错: ModuleNotFoundError: No module named 'tbe'
+   根因: CANN 8.0.RC3 安装不完整，python/site-packages/tbe 符号链接悬空。
+   状态: 未解决，需管理员补装或给 workaround。
+
+2. sync_meta_io 首次误判失败
+   报错: read-back mismatch
+   实际数据: b'HelloFusionStor\x00\x00\x00\x00\x00'
+   原因: NVMe block size 512，读回数据尾部带 padding，测试脚本直接用
+         read_back[:17] == b"HelloFusionStor" 比较，长度不一致导致 False。
+   修复: 改成 read_back.startswith(b"HelloFusionStor")，重新跑过。
+
+3. 测试脚本 import 路径问题
+   现象: from swap_manager.npu_nvme_backend import NPUNVMEBackend 触发
+         swap_manager/__init__.py，里面 import torch_npu，直接炸。
+   修复: 测试脚本里用 importlib.util 直接从文件加载，绕过 __init__.py。
+
+4. libnpu_nvme.so 缺少 read_batch_host
+   现象: hasattr(lib, 'npu_nvme_transfer_read_batch_host') == False
+   影响: CPU -> NVMe 是单向写，没有读回 CPU 的接口。
+   workaround: 需要 CPU 读回时，只能 NVMe -> NPU (read_batch) -> tensor.cpu()。
+
+【环境信息快照】
+
+  OS: Linux train06 aarch64
+  NVMe: Huawei ES3000 V6 @ 0000:83:00.0 (内核驱动已卸载，绑定 uio_pci_generic)
+  容量: ~3.84 TB
+  hugepage: 1024 x 2MB
+  Python: /usr/bin/python 3.9
+  torch: 2.1.0 (装在我家目录 .local 下)
+  torch_npu: 2.1.0.post8
+  CANN: 8.0.RC3 (tbe 包缺失)
+
+【下一步该干嘛】
+
+短期:
+- 等 tbe 修好后重跑完整测试，验证 NPU 往返数据一致性。
+- 测一下带宽，比如连续写 100 个 100MB tensor，看平均速度。
+
+中期:
+- 把 NPUNVMEBackend 接进 SwapManager，替换或补充 cpu_buffer 路径。
+- 改 HookManager 的事件类型，支持 d2nvme / nvme2d。
+- 偏移分配器加个 free list，不能光分配不释放，长期训练会撑爆。
+
+长期:
+- 离线规划器 OfflineReducer 得认识 NVMe 这个存储层级，重新建模代价。
+- 多卡场景下 SPDK secondary process 怎么共享，还没想清楚。
+
+【文件清单】
+
+  swap_manager/npu_nvme_backend.py          —— backend 封装
+  swap_manager/__init__.py                   —— 导出 NPUNVMEBackend
+  tests/test_npu_nvme_tensor.py             —— 测试脚本
+  tests/check_cann_env.py                   —— 环境诊断
+  docs/NPU_NVMe_Tensor_Transfer_Test.md     —— 接口+测试文档
+  docs/NPU_NVMe_Integration_Challenges.md   —— 踩坑记录
+  run_test.sh                                —— 一键跑测试
+  NPU_NVMe_Test_Report.txt                  —— 本文件
