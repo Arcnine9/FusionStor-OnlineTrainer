@@ -1,0 +1,234 @@
+================================================================================
+Bug Fix Report: npu-nvme Tensor Read Hang / Deadlock
+================================================================================
+
+一、问题概述
+--------------------------------------------------------------------------------
+在 npu-nvme 库中，使用同一个 NPUNVMEContext 连续进行 read_tensor / write_tensor
+操作时，read 路径会随机 hang 住，CPU 单核占满，长时间不返回。SPDK 报错：
+
+    nvme_pcie_common.c:967:nvme_pcie_qpair_process_completions:
+    *ERROR*: [0000:83:00.0,...] cpl does not map to outstanding cmd
+
+问题特点：
+- 单条 read 有时能过，连续 read 容易失败
+- 失败点不固定，可能出现在 Test 2（4KiB read）、Test 3（multi-chunk read）
+  或 Test 4（连续多个 tensor read）
+- 时好时坏，具有明显的 race condition 特征
+
+二、环境信息
+--------------------------------------------------------------------------------
+- 机器：train06（aarch64）
+- NVMe：Huawei ES3000 V6 @ PCI 0000:83:00.0
+- 驱动：uio_pci_generic（SPDK 用户态驱动）
+- npu-nvme 库：/home/user8/npu-nvme/build_out/lib/libnpu_nvme.so
+- CANN：8.0.RC3
+- torch：2.1.0
+- torch_npu：2.1.0.post8
+- Python：3.9
+
+三、复现方法
+--------------------------------------------------------------------------------
+运行完整测试脚本：
+
+    cd /home/user8/FusionStor/OnlineTrainer
+    ./run_test.sh
+
+测试脚本 tests/test_npu_nvme_tensor.py 中的 Test 4 最容易触发：
+1. 连续写 6 个不同大小的 tensor（1KiB ~ 1MiB）
+2. 连续读 6 个 tensor
+3. 在第 1~5 个 read 中的任意一个可能 hang
+
+最小复现脚本：tests/test_read_repro.py（连续 read 两个 4MiB tensor）
+
+四、排查过程
+--------------------------------------------------------------------------------
+
+阶段 1：初步定位
+- 观察到 SPDK 报错 "cpl does not map to outstanding cmd"
+- 怀疑 qpair completion queue 中有残留 completion
+- 尝试在 process_read_pipeline / process_write_pipeline 末尾加 drain 循环
+- 结果：单独加 drain 循环不能稳定解决问题
+
+阶段 2：怀疑多线程竞争
+- 发现 npu_nvme_init 启动了一个后台 probe listener 线程
+- 该线程在空闲时也会调用 spdk_nvme_qpair_process_completions
+- 主线程 read/write 时也会调用 spdk_nvme_qpair_process_completions
+- SPDK qpair 不是线程安全的，多线程同时 poll 会导致状态机损坏
+- 尝试给所有 qpair poll 调用加互斥锁
+- 结果：加锁后有所改善，但仍不稳定
+
+阶段 3：深挖 read 路径状态机
+- 在 process_read_pipeline 中加调试日志
+- hang 时 task 状态为 state=1（CHUNK_NPU_COPYING）
+- 说明 SPDK read 已经完成，数据已到 DRAM，但 NPU copy 没完成
+- 检查 aclrtQueryEvent 返回值和 status 比较
+- 发现代码比较了错误的枚举值：
+
+    aclrtQueryEvent 返回的是 aclrtEventStatus：
+        ACL_EVENT_STATUS_COMPLETE  = 0
+        ACL_EVENT_STATUS_NOT_READY = 1
+
+    但原代码比较的是 aclrtEventRecordedStatus：
+        ACL_EVENT_RECORDED_STATUS_COMPLETE = 1
+
+- 因此原代码把 "未就绪" 当成了 "完成"，反过来当 event 真正完成时
+  （status=0）永远检测不到，导致 read 卡在 CHUNK_NPU_COPYING
+
+阶段 4：验证最小修改集
+- 修复 event status 比较后，测试通过率大幅提高
+- 进一步验证其他修改是否必要：
+
+    a) 去掉 drain 循环：仍能稳定通过
+    b) 去掉 mutex 锁：多 chunk read 报 "cpl does not map to outstanding cmd"
+    c) 保留 mutex 锁、event status 修复、event 返回值检查：稳定通过
+
+- 结论：最小有效修改集为 3 项（见第六节）
+
+五、根因分析
+--------------------------------------------------------------------------------
+根本原因有两个：
+
+1. ACL event status 比较错误（主因）
+   文件：/home/user8/npu-nvme/src/npu_nvme.c
+   函数：process_read_pipeline
+
+   原代码：
+       aclrtQueryEvent(ctx->events[task->buf_idx], &status);
+       if (status == ACL_EVENT_RECORDED_STATUS_COMPLETE) { ... }
+
+   问题：
+   - aclrtQueryEvent 的 status 类型是 aclrtEventStatus
+   - ACL_EVENT_STATUS_COMPLETE 的值是 0
+   - 代码却用 ACL_EVENT_RECORDED_STATUS_COMPLETE（值为 1）比较
+   - 当 event 完成时 status=0，比较失败，task 永远卡在 CHUNK_NPU_COPYING
+   - 当 event 未就绪时 status=1，比较成功，会导致误判
+   - 由于 status 变量未初始化或内存中的随机值，前几个 read 可能"幸运"通过
+
+2. 后台线程与主线程竞争 poll qpair（次因）
+   文件：/home/user8/npu-nvme/src/npu_nvme.c
+   函数：probe_listener_thread, process_read_pipeline, process_write_pipeline
+
+   问题：
+   - probe_listener_thread 在后台空闲时也会 poll qpair
+   - 主线程 read/write 时也会 poll qpair
+   - SPDK 的 qpair 不是线程安全的
+   - 竞争会导致 completion 被重复处理、use-after-free、tracker 状态损坏
+   - 最终表现为 "cpl does not map to outstanding cmd"
+
+六、修改内容
+--------------------------------------------------------------------------------
+修改文件：/home/user8/npu-nvme/src/npu_nvme.c
+
+1. 修复 ACL event status 比较（核心修复）
+
+   process_read_pipeline 中：
+       // 修复前
+       if (status == ACL_EVENT_RECORDED_STATUS_COMPLETE) { ... }
+
+       // 修复后
+       if (ret == ACL_SUCCESS && status == ACL_EVENT_STATUS_COMPLETE) { ... }
+
+   process_write_pipeline 中同样修复：
+       // 修复前
+       } else if (status == ACL_EVENT_RECORDED_STATUS_COMPLETE) { ... }
+
+       // 修复后
+       } else if (status == ACL_EVENT_STATUS_COMPLETE) { ... }
+
+2. 检查 ACL event API 返回值（防御性修复）
+
+   process_read_pipeline 中：
+   - 检查 aclrtRecordEvent 返回值，失败则跳过该 task
+   - 检查 aclrtQueryEvent 返回值，失败则跳过该 task
+
+   避免 API 调用失败后 task 永远卡在中间状态。
+
+3. 给 qpair 轮询加互斥锁（线程安全修复）
+
+   - 在 NPUNVMEContext 结构体中新增 pthread_mutex_t qpair_poll_lock
+   - 在 npu_nvme_init 中初始化该锁
+   - 在 npu_nvme_cleanup 中销毁该锁
+   - 添加包装函数 qpair_process_completions_locked：
+
+       static inline int qpair_process_completions_locked(NPUNVMEContext *ctx) {
+           int ret;
+           pthread_mutex_lock(&ctx->qpair_poll_lock);
+           ret = spdk_nvme_qpair_process_completions(ctx->qpair, 0);
+           pthread_mutex_unlock(&ctx->qpair_poll_lock);
+           return ret;
+       }
+
+   - 以下调用点全部替换为 qpair_process_completions_locked：
+     * probe_listener_thread 后台线程空闲轮询
+     * process_write_pipeline 主循环轮询
+     * process_read_pipeline 主循环轮询
+     * npu_nvme_sync_meta_io 同步等待轮询
+
+不保留的修改：
+- pipeline 末尾 drain 循环：经验证非必需，已删除
+- 后台线程不 poll qpair：经验证不需要，后台线程仍正常 poll，只是加了锁
+- stream 强制同步：经验证不需要，且会降低性能，已删除
+- DEBUG 日志：诊断用，已删除
+
+七、验证结果
+--------------------------------------------------------------------------------
+2026-06-17 在 train06 上连续多次验证通过：
+
+1. run_offset_align.sh
+   测试 4MiB write/read 在 offset=0/4MiB/4KiB/8KiB
+   结果：全部通过
+
+2. run_repro.sh
+   测试连续 read 两个 4MiB tensor
+   结果：全部通过
+
+3. run_test.sh（完整测试套件）
+   Test 1: Host(CPU) -> NVMe                PASS
+   Test 2: NPU -> NVMe -> NPU 4KiB          PASS
+   Test 3: Multi-chunk 16MiB / 4 chunks     PASS
+   Test 4: Multiple single-chunk tensors    PASS
+   Test 5: Mixed sizes (small + 4MiB + 8MiB) PASS
+   Test 6: sync_meta_io                     PASS
+   结果：ALL TESTS PASSED
+
+关键对比实验：
+
+    修改组合                              run_test.sh 结果
+    ------------------------------------------------------------------
+    event status 修复 + mutex + drain      通过
+    event status 修复 + mutex（无 drain）  通过
+    event status 修复（无 mutex）          Test 3 报 cpl does not map
+    mutex + drain（无 event status 修复）  read 卡在 CHUNK_NPU_COPYING
+
+八、最小修改集
+--------------------------------------------------------------------------------
+最终保留的最小修改：
+
+1. event status 比较修复（ACL_EVENT_STATUS_COMPLETE）
+2. event API 返回值检查（record/query）
+3. qpair 轮询互斥锁（防止后台线程与主线程竞争）
+
+这三项修改共同解决了 tensor read hang 问题。
+
+九、影响评估
+--------------------------------------------------------------------------------
+- 单次 read/write：无影响
+- 连续多次 read/write：修复死锁
+- 后台 probe 功能：保留且线程安全
+- 性能影响：
+  - mutex 只在 qpair poll 前后持有，单次 poll 为微秒级，影响可忽略
+  - 去掉了不必要的 drain 循环和 stream 同步，性能优于最初尝试的版本
+
+十、相关文件
+--------------------------------------------------------------------------------
+- C 源码：/home/user8/npu-nvme/src/npu_nvme.c
+- Python backend：/home/user8/FusionStor/OnlineTrainer/swap_manager/npu_nvme_backend.py
+- 完整测试：/home/user8/FusionStor/OnlineTrainer/tests/test_npu_nvme_tensor.py
+- 最小复现：/home/user8/FusionStor/OnlineTrainer/tests/test_read_repro.py
+- offset 对齐诊断：/home/user8/FusionStor/OnlineTrainer/tests/test_offset_align.py
+- 测试 runner：/home/user8/FusionStor/OnlineTrainer/run_test.sh
+
+================================================================================
+报告结束
+================================================================================
