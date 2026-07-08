@@ -1,5 +1,5 @@
 #!/bin/bash
-# NPU-NVMe 一键测试脚本 (使用 /home/user8/Ascend 下的 CANN)
+# NPU-NVMe 一键测试脚本（public 分支，非 root）
 # 用法: ./run_test.sh
 
 set -e
@@ -9,8 +9,9 @@ echo "============================================================"
 echo "NPU-NVMe Tensor Transfer Test"
 echo "============================================================"
 
-exec sudo bash -c "
-    source /home/user8/Ascend/ascend-toolkit/set_env.sh
-    export PYTHONPATH=/home/user8/.local/lib/python3.9/site-packages:\$PYTHONPATH
-    /usr/bin/python tests/test_npu_nvme_tensor.py
-"
+source /root/miniconda3/etc/profile.d/conda.sh
+conda activate ms_2.5
+source /home/user8/Ascend/ascend-toolkit/set_env.sh
+export LD_LIBRARY_PATH=/home/user8/npu-nvme/install/lib:$LD_LIBRARY_PATH
+
+python tests/test_npu_nvme_tensor.py

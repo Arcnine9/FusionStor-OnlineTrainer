@@ -68,7 +68,7 @@ class NPUNVMEBackend:
 
         self._bind_symbols()
 
-        rc = self._lib.npu_nvme_transfer_init(
+        rc = self._lib.npu_nvme_init(
             ctypes.byref(self._ctx),
             pci_addr.encode("utf-8"),
             ctypes.c_int(npu_id),
@@ -80,10 +80,10 @@ class NPUNVMEBackend:
         if rc != 0:
             raise RuntimeError(f"npu_nvme_transfer_init failed, rc={rc}")
 
-        self.total_blocks = self._lib.npu_nvme_transfer_get_total_blocks(self._ctx)
-        # From dmesg / example output the block size is 512 bytes for this device.
+        # public branch: npu_nvme_get_total_blocks returns total bytes, not block count
+        self.total_bytes = self._lib.npu_nvme_get_total_blocks(self._ctx)
         self.block_size = 512
-        self.total_bytes = self.total_blocks * self.block_size
+        self.total_blocks = self.total_bytes // self.block_size if self.block_size else 0
 
     # -----------------------------------------------------------------------
     # ctypes binding
@@ -91,7 +91,7 @@ class NPUNVMEBackend:
     def _bind_symbols(self) -> None:
         lib = self._lib
 
-        lib.npu_nvme_transfer_init.argtypes = [
+        lib.npu_nvme_init.argtypes = [
             ctypes.POINTER(ctypes.POINTER(_NPUNVMEContext)),
             ctypes.c_char_p,
             ctypes.c_int,
@@ -100,49 +100,49 @@ class NPUNVMEBackend:
             ctypes.c_bool,
             ctypes.c_char_p,
         ]
-        lib.npu_nvme_transfer_init.restype = ctypes.c_int
+        lib.npu_nvme_init.restype = ctypes.c_int
 
-        lib.npu_nvme_transfer_cleanup.argtypes = [ctypes.POINTER(_NPUNVMEContext)]
-        lib.npu_nvme_transfer_cleanup.restype = None
+        lib.npu_nvme_cleanup.argtypes = [ctypes.POINTER(_NPUNVMEContext)]
+        lib.npu_nvme_cleanup.restype = None
 
-        lib.npu_nvme_transfer_get_total_blocks.argtypes = [ctypes.POINTER(_NPUNVMEContext)]
-        lib.npu_nvme_transfer_get_total_blocks.restype = ctypes.c_uint64
+        lib.npu_nvme_get_total_blocks.argtypes = [ctypes.POINTER(_NPUNVMEContext)]
+        lib.npu_nvme_get_total_blocks.restype = ctypes.c_uint64
 
-        lib.npu_nvme_transfer_write_batch.argtypes = [
+        lib.npu_nvme_write_batch.argtypes = [
             ctypes.POINTER(_NPUNVMEContext),
             ctypes.POINTER(ctypes.c_void_p),
             ctypes.POINTER(ctypes.c_uint64),
             ctypes.POINTER(ctypes.c_size_t),
             ctypes.c_int,
         ]
-        lib.npu_nvme_transfer_write_batch.restype = ctypes.c_int
+        lib.npu_nvme_write_batch.restype = ctypes.c_int
 
-        lib.npu_nvme_transfer_read_batch.argtypes = [
+        lib.npu_nvme_read_batch.argtypes = [
             ctypes.POINTER(_NPUNVMEContext),
             ctypes.POINTER(ctypes.c_void_p),
             ctypes.POINTER(ctypes.c_uint64),
             ctypes.POINTER(ctypes.c_size_t),
             ctypes.c_int,
         ]
-        lib.npu_nvme_transfer_read_batch.restype = ctypes.c_int
+        lib.npu_nvme_read_batch.restype = ctypes.c_int
 
-        lib.npu_nvme_transfer_write_batch_host.argtypes = [
+        lib.npu_nvme_write_batch_host.argtypes = [
             ctypes.POINTER(_NPUNVMEContext),
             ctypes.POINTER(ctypes.c_void_p),
             ctypes.POINTER(ctypes.c_uint64),
             ctypes.POINTER(ctypes.c_size_t),
             ctypes.c_int,
         ]
-        lib.npu_nvme_transfer_write_batch_host.restype = ctypes.c_int
+        lib.npu_nvme_write_batch_host.restype = ctypes.c_int
 
-        lib.npu_nvme_transfer_sync_meta_io.argtypes = [
+        lib.npu_nvme_sync_meta_io.argtypes = [
             ctypes.POINTER(_NPUNVMEContext),
             ctypes.c_uint64,
             ctypes.c_uint32,
             ctypes.c_int,
             ctypes.c_void_p,
         ]
-        lib.npu_nvme_transfer_sync_meta_io.restype = ctypes.c_int
+        lib.npu_nvme_sync_meta_io.restype = ctypes.c_int
 
     # -----------------------------------------------------------------------
     # Internal helpers
@@ -228,7 +228,7 @@ class NPUNVMEBackend:
         ptr = tensor.data_ptr()
         size = tensor.numel() * tensor.element_size()
         chunks = self._build_chunks(ptr, size, offset)
-        rc = self._call_batch(self._lib.npu_nvme_transfer_write_batch, chunks)
+        rc = self._call_batch(self._lib.npu_nvme_write_batch, chunks)
         if rc != 0:
             raise RuntimeError(f"npu_nvme_transfer_write_batch failed, rc={rc}")
         return offset
@@ -251,7 +251,7 @@ class NPUNVMEBackend:
         ptr = tensor.data_ptr()
         size = tensor.numel() * tensor.element_size()
         chunks = self._build_chunks(ptr, size, offset)
-        rc = self._call_batch(self._lib.npu_nvme_transfer_read_batch, chunks)
+        rc = self._call_batch(self._lib.npu_nvme_read_batch, chunks)
         if rc != 0:
             raise RuntimeError(f"npu_nvme_transfer_read_batch failed, rc={rc}")
 
@@ -285,7 +285,7 @@ class NPUNVMEBackend:
         ptr = tensor.data_ptr()
         size = tensor.numel() * tensor.element_size()
         chunks = self._build_chunks(ptr, size, offset)
-        rc = self._call_batch(self._lib.npu_nvme_transfer_write_batch_host, chunks)
+        rc = self._call_batch(self._lib.npu_nvme_write_batch_host, chunks)
         if rc != 0:
             raise RuntimeError(f"npu_nvme_transfer_write_batch_host failed, rc={rc}")
         return offset
@@ -314,7 +314,7 @@ class NPUNVMEBackend:
         import ctypes
         arr = bytearray(buf) if not is_read else bytearray(len(buf))
         c_buf = (ctypes.c_char * len(arr)).from_buffer(arr)
-        rc = self._lib.npu_nvme_transfer_sync_meta_io(
+        rc = self._lib.npu_nvme_sync_meta_io(
             self._ctx,
             ctypes.c_uint64(offset),
             ctypes.c_uint32(len(arr)),
@@ -331,7 +331,7 @@ class NPUNVMEBackend:
     def cleanup(self) -> None:
         """Release C context and SPDK resources."""
         if self._ctx:
-            self._lib.npu_nvme_transfer_cleanup(self._ctx)
+            self._lib.npu_nvme_cleanup(self._ctx)
             self._ctx = ctypes.POINTER(_NPUNVMEContext)()
 
     def __del__(self):
