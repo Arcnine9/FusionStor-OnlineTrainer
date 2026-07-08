@@ -1,8 +1,5 @@
 #!/usr/bin/env python
-"""精简版 SwapManager 语义测试：NPU tensor -> SSD -> resize(0) -> 重新分配 -> 读回 -> 继续训练。
-
-验证：该迁移流程是否会破坏 PyTorch autograd 计算图，以及梯度/激活值是否与 baseline 一致。
-"""
+"""调试版：精确定位 migrate/resize/restore 前后 tensor 地址、version、数据变化。"""
 
 import sys
 import time
@@ -20,40 +17,10 @@ NPU_ID = 0
 CHUNK_SIZE = 4 * 1024 * 1024
 
 
-class Swapper:
-    """模拟 SwapManager 的核心语义：只换 storage，不换 tensor 句柄。"""
-
-    def __init__(self, backend: NPUNVMEBackend):
-        self.backend = backend
-        self._offsets = {}
-        self._storage_sizes = {}
-
-    def offload(self, tensor: torch.Tensor, tid: str):
-        if tensor.device.type != "npu":
-            raise ValueError("offload expects NPU tensor")
-
-        self._offsets[tid] = self.backend.write_tensor(tensor)
-        self._storage_sizes[tid] = tensor.storage().size()
-        torch.npu.synchronize()
-
-        # 释放 NPU 地址，但不破坏 tensor 对象/计算图
-        with torch.no_grad():
-            tensor.data.storage().resize_(0)
-
-    def prefetch(self, tensor: torch.Tensor, tid: str):
-        if tid not in self._offsets:
-            raise KeyError(f"tid {tid} not offloaded")
-
-        # 重新从 NPU 申请同样大小地址
-        with torch.no_grad():
-            tensor.data.storage().resize_(self._storage_sizes[tid])
-
-        self.backend.read_tensor(tensor, self._offsets[tid])
-        torch.npu.synchronize()
-
-
-def build_model():
-    return nn.Sequential(
+def make_model_and_input():
+    # nn.Linear 的 weight 初始化用 CPU RNG，torch.randn 也用 CPU RNG
+    torch.manual_seed(42)
+    model = nn.Sequential(
         nn.Linear(16, 32),
         nn.ReLU(),
         nn.Linear(32, 8),
@@ -61,68 +28,136 @@ def build_model():
         nn.Linear(8, 1),
     ).npu()
 
+    torch.manual_seed(43)
+    x = torch.randn(8, 16, device="npu", requires_grad=True)
+    return model, x
+
+
+def collect_results(model, x, loss):
+    return {
+        "loss": loss.item(),
+        "w0": model[0].weight.grad.detach().cpu().clone(),
+        "b0": model[0].bias.grad.detach().cpu().clone(),
+        "w2": model[2].weight.grad.detach().cpu().clone(),
+        "b2": model[2].bias.grad.detach().cpu().clone(),
+        "w4": model[4].weight.grad.detach().cpu().clone(),
+        "b4": model[4].bias.grad.detach().cpu().clone(),
+        "x": x.grad.detach().cpu().clone(),
+    }
+
+
+def tensor_info(label, t):
+    print(f"  [{label}] shape={tuple(t.shape)} data_ptr={t.data_ptr()} "
+          f"storage_ptr={t.untyped_storage().data_ptr()} "
+          f"storage_size={t.untyped_storage().size()} "
+          f"version={t._version} grad_fn={t.grad_fn}")
+
 
 def run_baseline():
-    torch.npu.manual_seed(42)
-    model = build_model()
-    x = torch.randn(8, 16, device="npu", requires_grad=True)
-
-    h1 = model[0](x)
-    h1_relu = model[1](h1)
-    h2 = model[2](h1_relu)
-    h2_relu = model[3](h2)
-    out = model[4](h2_relu)
-
+    model, x = make_model_and_input()
+    out = model(x)
     loss = out.sum()
     loss.backward()
-
-    return {
-        "h1_relu": h1_relu.detach().cpu().clone(),
-        "loss": loss.item(),
-        "w0": model[0].weight.grad.detach().cpu().clone(),
-        "w2": model[2].weight.grad.detach().cpu().clone(),
-        "w4": model[4].weight.grad.detach().cpu().clone(),
-        "x": x.grad.detach().cpu().clone(),
-    }
+    return collect_results(model, x, loss)
 
 
-def run_with_swap(backend):
-    torch.npu.manual_seed(42)
-    model = build_model()
-    x = torch.randn(8, 16, device="npu", requires_grad=True)
-    swapper = Swapper(backend)
+def migrate_cpu_debug(tensor, label):
+    """CPU 迁移，带详细地址打印。"""
+    print(f"\n[{label} CPU migrate]")
+    tensor_info("before", tensor)
+    cpu_ref = tensor.detach().cpu().clone()
 
+    storage_size = tensor.untyped_storage().size()
+    cpu_buf = torch.empty(tensor.shape, dtype=tensor.dtype, device="cpu", pin_memory=True)
+    cpu_buf.copy_(tensor)
+    torch.npu.synchronize()
+
+    with torch.no_grad():
+        tensor.data.untyped_storage().resize_(0)
+    tensor_info("after resize(0)", tensor)
+
+    with torch.no_grad():
+        tensor.data.untyped_storage().resize_(storage_size)
+    tensor_info("after resize back", tensor)
+
+    tensor.data.copy_(cpu_buf)
+    torch.npu.synchronize()
+    tensor_info("after read back", tensor)
+
+    match = torch.allclose(tensor.detach().cpu(), cpu_ref, atol=1e-6)
+    print(f"  data_match_after_restore={match}")
+
+
+def migrate_nvme_debug(tensor, backend, label):
+    """NVMe 迁移，带详细地址打印。"""
+    print(f"\n[{label} NVMe migrate]")
+    tensor_info("before", tensor)
+    cpu_ref = tensor.detach().cpu().clone()
+
+    storage_size = tensor.untyped_storage().size()
+    offset = backend.write_tensor(tensor)
+    torch.npu.synchronize()
+    print(f"  NVMe offset={offset}")
+
+    with torch.no_grad():
+        tensor.data.untyped_storage().resize_(0)
+    tensor_info("after resize(0)", tensor)
+
+    with torch.no_grad():
+        tensor.data.untyped_storage().resize_(storage_size)
+    tensor_info("after resize back", tensor)
+
+    backend.read_tensor(tensor, offset)
+    torch.npu.synchronize()
+    tensor_info("after read back", tensor)
+
+    match = torch.allclose(tensor.detach().cpu(), cpu_ref, atol=1e-6)
+    print(f"  data_match_after_restore={match}")
+
+
+def run_cpu_migration():
+    model, x = make_model_and_input()
     h1 = model[0](x)
-    h1_relu = model[1](h1)
-
-    # 迁移中间激活到 SSD 并释放 NPU 地址
-    print("[SWAP] offloading h1_relu...")
-    swapper.offload(h1_relu, "h1_relu")
-    print(f"[SWAP] h1_relu storage size after offload: {h1_relu.storage().size()}")
-
-    time.sleep(0.05)
-
-    # 重新申请 NPU 地址并读回
-    print("[SWAP] prefetching h1_relu...")
-    swapper.prefetch(h1_relu, "h1_relu")
-    print(f"[SWAP] h1_relu storage size after prefetch: {h1_relu.storage().size()}")
-
-    # 继续前向
-    h2 = model[2](h1_relu)
+    h = model[1](h1)
+    h2 = model[2](h)
+    migrate_cpu_debug(h, "h")
     h2_relu = model[3](h2)
     out = model[4](h2_relu)
-
     loss = out.sum()
     loss.backward()
+    return collect_results(model, x, loss)
 
-    return {
-        "h1_relu": h1_relu.detach().cpu().clone(),
-        "loss": loss.item(),
-        "w0": model[0].weight.grad.detach().cpu().clone(),
-        "w2": model[2].weight.grad.detach().cpu().clone(),
-        "w4": model[4].weight.grad.detach().cpu().clone(),
-        "x": x.grad.detach().cpu().clone(),
-    }
+
+def run_nvme_migration(backend):
+    model, x = make_model_and_input()
+    h1 = model[0](x)
+    h = model[1](h1)
+    h2 = model[2](h)
+    migrate_nvme_debug(h, backend, "h")
+    h2_relu = model[3](h2)
+    out = model[4](h2_relu)
+    loss = out.sum()
+    loss.backward()
+    return collect_results(model, x, loss)
+
+
+def compare(base, other, label):
+    ok = True
+    print(f"\n[COMPARE] baseline vs {label}")
+    for name in base:
+        if isinstance(base[name], float):
+            diff = abs(base[name] - other[name])
+            close = diff < 1e-6
+            print(f"  {name}: {'OK' if close else 'MISMATCH'} (diff={diff:.6e})")
+        else:
+            close = torch.allclose(base[name], other[name], atol=1e-6)
+            print(f"  {name}: {'OK' if close else 'MISMATCH'}")
+            if not close:
+                diff = (base[name] - other[name]).abs().max()
+                print(f"    max diff = {diff:.6e}")
+        if not close:
+            ok = False
+    return ok
 
 
 def main():
@@ -130,28 +165,28 @@ def main():
     backend = NPUNVMEBackend(PCI_ADDR, NPU_ID, chunk_size=CHUNK_SIZE)
 
     try:
-        print("[1/2] Baseline forward/backward")
+        print("[1/3] Baseline forward/backward")
         base = run_baseline()
         print("[OK] baseline done")
 
-        print("\n[2/2] Forward with NVMe swap, then backward")
-        swap = run_with_swap(backend)
-        print("[OK] swap done")
+        print("\n[2/3] CPU explicit migration")
+        cpu = run_cpu_migration()
 
-        print("\n[COMPARE] loss / activations / gradients")
-        ok = True
-        for name in base:
-            close = torch.allclose(base[name], swap[name], atol=1e-6)
-            print(f"  {name}: {'OK' if close else 'MISMATCH'}")
-            if not close:
-                diff = (base[name] - swap[name]).abs().max()
-                print(f"    max diff = {diff:.6e}")
-                ok = False
+        print("\n[3/3] NVMe explicit migration")
+        nvme = run_nvme_migration(backend)
 
-        if ok:
-            print("\n[RESULT] PASS — SwapManager 语义不破坏计算图")
+        cpu_ok = compare(base, cpu, "CPU migration")
+        nvme_ok = compare(base, nvme, "NVMe migration")
+
+        print("")
+        if cpu_ok and nvme_ok:
+            print("[RESULT] PASS — migrate/resize/restore 操作本身不破坏计算图")
         else:
-            print("\n[RESULT] FAIL — 迁移后结果不一致")
+            print("[RESULT] FAIL — migrate/resize/restore 操作破坏计算图")
+            if not cpu_ok:
+                print("  -> CPU migration 不一致")
+            if not nvme_ok:
+                print("  -> NVMe migration 不一致")
             sys.exit(1)
 
     finally:
