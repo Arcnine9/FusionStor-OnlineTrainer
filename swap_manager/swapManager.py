@@ -118,7 +118,14 @@ class SwapTensor:
 
 class SwapTensorSSD:
     """
-    管理单个 tensor 的 NPU <-> SSD (NVMe) swap 生命周期
+    管理单个 tensor 的 NPU <-> SSD (NVMe) swap 生命周期。
+    
+    支持 ``async_mode`` 开关：
+    - ``async_mode=True``（默认）：``launch_d2s`` / ``launch_s2d`` 立即返回，
+      后台线程执行实际 I/O，同步点仅在 ``wait_d2s_and_release`` /
+      ``wait_s2d_finished``。
+    - ``async_mode=False``：``launch_d2s`` / ``launch_s2d`` 内部直接调用同步
+      ``write_tensor`` / ``read_tensor`` 并等待完成返回。
     
     状态机：
     - init: 初始状态
@@ -128,12 +135,14 @@ class SwapTensorSSD:
     - device: 已回到 NPU
     """
     def __init__(self, tensor: torch.Tensor, tensor_id: int,
-                 module_name: str, tag: str, backend: NPUNVMEBackend):
+                 module_name: str, tag: str, backend: NPUNVMEBackend,
+                 async_mode: bool = True):
         self.tensor = tensor
         self.tensor_id = tensor_id
         self.module_name = module_name
         self.tag = tag
         self.backend = backend
+        self.async_mode = async_mode
         self.ssd_offset = None
         
         self.tensor_shape = get_swap_shape(tensor)
@@ -143,35 +152,36 @@ class SwapTensorSSD:
         
         self.stat = "init"
         
-        self.d2s_event = None
-        self.s2d_event = None
+        self._d2s_future = None
+        self._s2d_future = None
         
         self._released = False
     
     def launch_d2s(self, prefetch_stream: torch.npu.Stream, event_pool):
-        """启动异步 D2S (NPU -> SSD) 迁移"""
+        """启动 D2S (NPU -> SSD) 迁移。async 模式下立即返回。"""
         if self.stat != "init":
             return
         
         self.stat = "d2s"
-        self.d2s_event = event_pool.alloc()
-        
-        with torch.npu.stream(prefetch_stream):
-            # 当前 npu_nvme backend 的 write_tensor 是阻塞调用；
-            # 未来可替换为真正的异步接口，再用 event 同步
+        if self.async_mode:
+            # 记录 producer event，确保后台线程开始读 NPU tensor 前，产生它的 NPU kernel 已经完成。
+            producer_event = torch.npu.Event()
+            producer_event.record()
+            self._d2s_future = self.backend.write_tensor_async(
+                self.tensor.data, wait_event=producer_event
+            )
+        else:
             self.ssd_offset = self.backend.write_tensor(self.tensor.data)
-            self.d2s_event.record(prefetch_stream)
     
     def wait_d2s_and_release(self, prefetch_stream, event_pool,
                              need_wait: bool = True, do_resize: bool = True):
-        """等待 D2S 完成并释放显存"""
+        """等待 D2S 完成并释放显存。async 模式下这是第一个同步点。"""
         if self.stat != "d2s":
             return
         
-        if need_wait and self.d2s_event is not None:
-            torch.npu.current_stream().wait_event(self.d2s_event)
-            event_pool.free(self.d2s_event)
-            self.d2s_event = None
+        if need_wait and self.async_mode and self._d2s_future is not None:
+            self.ssd_offset = self._d2s_future.result()
+            self._d2s_future = None
         
         if do_resize:
             with torch.no_grad():
@@ -184,36 +194,35 @@ class SwapTensorSSD:
         self.stat = "ssd"
     
     def launch_s2d(self, prefetch_stream, event_pool, flag=True):
-        """启动异步 S2D (SSD -> NPU)"""
+        """启动 S2D (SSD -> NPU)。async 模式下立即返回。"""
         if self.stat != "ssd":
             return
         
         self.stat = "s2d"
-        self.s2d_event = event_pool.alloc()
         
         with torch.no_grad():
             if flag and self.tensor.data.untyped_storage().size() == 0:
                 self.tensor.data.untyped_storage().resize_(self.storage_size)
                 self._released = False
             
-            backward_event = torch.npu.Event()
-            backward_event.record()
-            
-            with torch.npu.stream(prefetch_stream):
-                prefetch_stream.wait_event(backward_event)
-                # 当前 npu_nvme backend 的 read_tensor 是阻塞调用
+            if self.async_mode:
+                # resize_ 在当前计算流执行；用 event 保证后台线程读 SSD 前 storage 已分配好。
+                producer_event = torch.npu.Event()
+                producer_event.record()
+                self._s2d_future = self.backend.read_tensor_async(
+                    self.tensor.data, self.ssd_offset, wait_event=producer_event
+                )
+            else:
                 self.backend.read_tensor(self.tensor.data, self.ssd_offset)
-                self.s2d_event.record(prefetch_stream)
     
     def wait_s2d_finished(self, event_pool, need_wait: bool = True):
-        """等待 S2D 完成"""
+        """等待 S2D 完成。async 模式下这是同步点。"""
         if self.stat != "s2d":
             return
         
-        if need_wait and self.s2d_event is not None:
-            torch.npu.current_stream().wait_event(self.s2d_event)
-            event_pool.free(self.s2d_event)
-            self.s2d_event = None
+        if need_wait and self.async_mode and self._s2d_future is not None:
+            self._s2d_future.result()
+            self._s2d_future = None
         
         self.stat = "device"
 
@@ -256,7 +265,8 @@ class SwapManager:
                  enable_logging: bool = False,
                  nvme_backend: NPUNVMEBackend = None,
                  num_events: int = None,
-                 verbose: bool = None):
+                 verbose: bool = None,
+                 ssd_async_mode: bool = True):
         # Backward compatibility with older callers that used num_events / verbose.
         if num_events is not None:
             buffer_count = num_events
@@ -266,6 +276,7 @@ class SwapManager:
         self.buffer_count = buffer_count
         self.enable_logging = enable_logging
         self.nvme_backend = nvme_backend
+        self.ssd_async_mode = ssd_async_mode
         
         with torch.npu.device(device):
             self.prefetch_stream = torch.npu.Stream(device=device)
@@ -318,16 +329,24 @@ class SwapManager:
         return swap_tensor
     
     def create_swap_tensor_ssd(self, tensor: torch.Tensor, tensor_id: int,
-                               module_name: str, tag: str):
+                               module_name: str, tag: str,
+                               async_mode: bool = None):
         """创建 NPU<->SSD 的 SwapTensorSSD"""
         if self.nvme_backend is None:
             raise RuntimeError("NVMe backend is not configured")
         
+        if async_mode is None:
+            async_mode = self.ssd_async_mode
+        
         with self._lock:
             if tensor_id in self._swap_tensors_ssd:
                 old_st = self._swap_tensors_ssd[tensor_id]
-                if old_st.stat == "d2s" and old_st.d2s_event:
-                    old_st.d2s_event.synchronize()
+                if old_st.stat == "d2s":
+                    if old_st.async_mode and old_st._d2s_future is not None:
+                        old_st._d2s_future.result()
+                    elif not old_st.async_mode:
+                        # 同步模式下 launch_d2s 已经完成，无需额外等待
+                        pass
                 if not old_st._released and old_st.tensor is not None:
                     try:
                         with torch.no_grad():
@@ -336,13 +355,16 @@ class SwapManager:
                     except:
                         pass
         
-        swap_tensor = SwapTensorSSD(tensor, tensor_id, module_name, tag, self.nvme_backend)
+        swap_tensor = SwapTensorSSD(
+            tensor, tensor_id, module_name, tag, self.nvme_backend,
+            async_mode=async_mode
+        )
         
         with self._lock:
             self._swap_tensors_ssd[tensor_id] = swap_tensor
         
         if self.enable_logging:
-            print(f"[SWAP] Created SwapTensorSSD {tensor_id} for {module_name}, shape={tensor.shape}")
+            print(f"[SWAP] Created SwapTensorSSD {tensor_id} for {module_name}, shape={tensor.shape}, async={async_mode}")
         
         return swap_tensor
     
@@ -389,11 +411,21 @@ class SwapManager:
                     except:
                         pass
             
+            # SSD 路径使用 Future 做同步；清理前先等待未完成的异步 I/O，避免后台线程
+            # 在 tensor storage 被释放后仍访问该 tensor。
             for swap_tensor in self._swap_tensors_ssd.values():
-                if swap_tensor.d2s_event:
-                    self.event_pool.free(swap_tensor.d2s_event)
-                if swap_tensor.s2d_event:
-                    self.event_pool.free(swap_tensor.s2d_event)
+                if swap_tensor._d2s_future is not None:
+                    try:
+                        swap_tensor._d2s_future.result(timeout=30)
+                    except Exception:
+                        pass
+                    swap_tensor._d2s_future = None
+                if swap_tensor._s2d_future is not None:
+                    try:
+                        swap_tensor._s2d_future.result(timeout=30)
+                    except Exception:
+                        pass
+                    swap_tensor._s2d_future = None
                 
                 if not swap_tensor._released and swap_tensor.tensor is not None:
                     try:

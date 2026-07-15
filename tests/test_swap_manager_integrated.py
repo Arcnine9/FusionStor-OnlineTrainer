@@ -14,6 +14,7 @@ Run via:
 
 import os
 import sys
+from concurrent.futures import ThreadPoolExecutor
 import torch
 import torch_npu
 
@@ -33,6 +34,7 @@ class FakeNVMEBackend:
         self._storage = {}
         self._next_offset = 0
         self.total_bytes = 1024 * 1024 * 1024  # 1 GiB virtual capacity
+        self._executor = ThreadPoolExecutor(max_workers=1)
 
     def _alloc(self, nbytes: int) -> int:
         off = self._next_offset
@@ -51,7 +53,14 @@ class FakeNVMEBackend:
         src = self._storage[offset]
         tensor.copy_(src.to(tensor.device))
 
+    def write_tensor_async(self, tensor: torch.Tensor, offset=None, wait_event=None):
+        return self._executor.submit(self.write_tensor, tensor, offset)
+
+    def read_tensor_async(self, tensor: torch.Tensor, offset: int, wait_event=None):
+        return self._executor.submit(self.read_tensor, tensor, offset)
+
     def cleanup(self):
+        self._executor.shutdown(wait=True)
         self._storage.clear()
 
 
@@ -114,7 +123,7 @@ def test_cpu_path():
 
 
 def test_ssd_path_with_fake_backend():
-    print("\n[TEST] SSD (fake backend) swap path", flush=True)
+    print("\n[TEST] SSD (fake backend, async mode) swap path", flush=True)
     device = torch.device("npu", NPU_ID)
     fake_backend = FakeNVMEBackend()
     mgr = SwapManager(device=NPU_ID, enable_logging=False, nvme_backend=fake_backend)
@@ -126,15 +135,42 @@ def test_ssd_path_with_fake_backend():
 
     st = mgr.create_swap_tensor_ssd(y, tensor_id=2, module_name="mul", tag="output")
     assert isinstance(st, SwapTensorSSD)
+    assert st.async_mode is True
 
-    _run_swap_cycle(mgr, st, y, x * 3.0, "SSD-fake")
+    _run_swap_cycle(mgr, st, y, x * 3.0, "SSD-fake-async")
 
     assert tensor.grad is not None
-    assert_close(tensor.grad.cpu(), torch.ones_like(x) * 3.0, "SSD-fake: grad mismatch")
+    assert_close(tensor.grad.cpu(), torch.ones_like(x) * 3.0, "SSD-fake-async: grad mismatch")
 
     mgr.clear()
     fake_backend.cleanup()
-    print("[TEST] SSD (fake backend) swap path PASSED", flush=True)
+    print("[TEST] SSD (fake backend, async mode) swap path PASSED", flush=True)
+
+
+def test_ssd_sync_path_with_fake_backend():
+    print("\n[TEST] SSD (fake backend, sync mode) swap path", flush=True)
+    device = torch.device("npu", NPU_ID)
+    fake_backend = FakeNVMEBackend()
+    mgr = SwapManager(device=NPU_ID, enable_logging=False, nvme_backend=fake_backend,
+                      ssd_async_mode=False)
+
+    torch.manual_seed(124)
+    x = torch.randn(4, 16, device="cpu")
+    tensor = x.to(device).requires_grad_(True)
+    y = tensor * 3.5
+
+    st = mgr.create_swap_tensor_ssd(y, tensor_id=2, module_name="mul", tag="output")
+    assert isinstance(st, SwapTensorSSD)
+    assert st.async_mode is False
+
+    _run_swap_cycle(mgr, st, y, x * 3.5, "SSD-fake-sync")
+
+    assert tensor.grad is not None
+    assert_close(tensor.grad.cpu(), torch.ones_like(x) * 3.5, "SSD-fake-sync: grad mismatch")
+
+    mgr.clear()
+    fake_backend.cleanup()
+    print("[TEST] SSD (fake backend, sync mode) swap path PASSED", flush=True)
 
 
 def test_ssd_path_with_real_backend():
@@ -172,6 +208,7 @@ def main():
     check_npu()
     test_cpu_path()
     test_ssd_path_with_fake_backend()
+    test_ssd_sync_path_with_fake_backend()
 
     if os.geteuid() == 0:
         test_ssd_path_with_real_backend()

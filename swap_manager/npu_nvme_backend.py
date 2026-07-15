@@ -21,6 +21,7 @@ import ctypes
 import math
 import os
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from typing import List, Optional, Tuple
 
 import torch
@@ -65,6 +66,12 @@ class NPUNVMEBackend:
         self.chunk_size = chunk_size
         self._next_offset = 0
         self._lock = threading.Lock()
+        self._device = npu_id
+        # 线程池用于把当前同步的 C API 调用包装成 Python 层异步接口。
+        # 当 C 库未来提供原生 async submit/poll 后，可直接替换此处实现。
+        self._executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="npu_nvme")
+        # 预热线程，避免第一次 submit 时创建线程的开销被算进 launch_d2s 耗时。
+        self._executor.submit(lambda: None).result()
 
         self._bind_symbols()
 
@@ -256,6 +263,72 @@ class NPUNVMEBackend:
             raise RuntimeError(f"npu_nvme_transfer_read_batch failed, rc={rc}")
 
     # -----------------------------------------------------------------------
+    # Async wrappers (Python-level non-blocking).
+    #
+    # The underlying C API (npu_nvme_write_batch / npu_nvme_read_batch) is
+    # currently blocking.  These methods offload the blocking call to a thread
+    # pool so that the caller can return immediately and synchronize later via
+    # the returned Future.  This makes the SwapTensorSSD lifecycle async-style
+    # and ready for a future native async C API.
+    # -----------------------------------------------------------------------
+    def write_tensor_async(
+        self,
+        tensor: torch.Tensor,
+        offset: Optional[int] = None,
+        wait_event: Optional[torch.npu.Event] = None,
+    ):
+        """
+        Asynchronously write a NPU tensor to NVMe.
+
+        Args:
+            tensor: source NPU tensor.
+            offset: target NVMe byte offset (auto-allocated if None).
+            wait_event: if provided, the worker thread will wait on this event
+                before starting the DMA, ensuring all prior NPU kernels that
+                produce ``tensor`` have completed.
+
+        Returns a ``concurrent.futures.Future`` that resolves to the NVMe byte
+        offset where data was written.
+        """
+        return self._executor.submit(self._sync_write_tensor, tensor, offset, wait_event)
+
+    def _sync_write_tensor(self, tensor: torch.Tensor, offset: Optional[int],
+                           wait_event: Optional[torch.npu.Event]):
+        """Worker thread entry for write_tensor_async."""
+        with torch.npu.device(self._device):
+            if wait_event is not None:
+                wait_event.wait()
+            return self.write_tensor(tensor, offset)
+
+    def read_tensor_async(
+        self,
+        tensor: torch.Tensor,
+        offset: int,
+        wait_event: Optional[torch.npu.Event] = None,
+    ):
+        """
+        Asynchronously read data from NVMe into a NPU tensor.
+
+        Args:
+            tensor: destination NPU tensor.
+            offset: source NVMe byte offset.
+            wait_event: if provided, the worker thread will wait on this event
+                before starting the DMA.
+
+        Returns a ``concurrent.futures.Future`` that resolves to ``None`` on
+        success or raises on failure.
+        """
+        return self._executor.submit(self._sync_read_tensor, tensor, offset, wait_event)
+
+    def _sync_read_tensor(self, tensor: torch.Tensor, offset: int,
+                          wait_event: Optional[torch.npu.Event]):
+        """Worker thread entry for read_tensor_async."""
+        with torch.npu.device(self._device):
+            if wait_event is not None:
+                wait_event.wait()
+            self.read_tensor(tensor, offset)
+
+    # -----------------------------------------------------------------------
     # Public API — CPU host memory -> NVMe
     # -----------------------------------------------------------------------
     def write_host_tensor(
@@ -330,6 +403,9 @@ class NPUNVMEBackend:
     # -----------------------------------------------------------------------
     def cleanup(self) -> None:
         """Release C context and SPDK resources."""
+        if self._executor is not None:
+            self._executor.shutdown(wait=True)
+            self._executor = None
         if self._ctx:
             self._lib.npu_nvme_cleanup(self._ctx)
             self._ctx = ctypes.POINTER(_NPUNVMEContext)()

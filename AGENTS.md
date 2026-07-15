@@ -110,7 +110,24 @@ torch.manual_seed(43)   # 输入 x
 
 使用 `torch.npu.manual_seed` 无法固定 CPU 初始化，会导致不同 run 之间权重/输入不同，误判为迁移破坏图。
 
-### 4.3 常见非致命警告
+### 4.3 Python 解释器选择（sudo 场景必读）
+
+虽然 shell 提示符显示为 conda `ms_2.5` 环境，但本机 **`torch` / `torch_npu` 实际安装在系统路径**：
+
+- `/usr/local/lib64/python3.9/site-packages/torch`
+- `/usr/local/lib64/python3.9/site-packages/torch_npu`
+
+对应的可用解释器是 **`/usr/bin/python`**（系统 Python 3.9）。`sudo` 启动的新 shell 中 `HOME=/root`，但系统 Python 仍能通过默认 sys.path 找到 `/usr/local/lib64/python3.9/site-packages` 下的包。
+
+而 `/root/miniconda3/envs/ms_2.5/bin/python` 的 sys.path **不包含** `/usr/local/lib64/python3.9/site-packages`，因此在 sudo 下会报：
+
+```text
+ModuleNotFoundError: No module named 'torch'
+```
+
+**结论**：所有需要 root/SPDK 的脚本（如 `run_ssd_async_real_test.sh`、`run_swap_manager_test.sh`）统一使用 `/usr/bin/python`，不要改成 conda 环境的 Python。
+
+### 4.4 常见非致命警告
 
 运行时出现以下信息属于正常，不影响功能：
 
@@ -128,8 +145,9 @@ torch.manual_seed(43)   # 输入 x
 3. **同步点**：当前 npu-nvme backend 的 `write_tensor` / `read_tensor` 是阻塞调用（等待 SPDK completion），因此调用后数据已落盘/已回 NPU。若未来改为异步，需在 resize(0) 前确保 D2H 完成，在继续反向/前向前确保 H2D 完成。
 4. **迁移介质**：CPU pinned memory 和 NVMe SSD 在本测试中都验证通过；NVMe 路径可提供更大容量，CPU 路径延迟更低。
 5. **SwapManager 双路径**：`SwapManager` 现在同时维护 `_swap_tensors`（CPU）和 `_swap_tensors_ssd`（NVMe）。`HookManager` 根据事件类型 `d2h/wait_d2h/h2d/wait_h2d` 走 CPU 路径，根据 `d2s/wait_d2s/s2d/wait_s2d` 走 SSD 路径，二者互为 peer，不互相干扰。
-6. **HookManager 事件分发**：forward hook 负责 `extract` + `d2h` + `d2s`；pre_forward hook 负责 `wait_d2h` + `wait_d2s`；backward hook 负责 `h2d` + `s2d` 和 `wait_h2d` + `wait_s2d`。实现时使用 `_launch_offload` / `_launch_prefetch` / `_wait_offload_and_release` 等统一方法，按 `medium`（`cpu`/`ssd`）分派。
-7. **API 前缀**：public 分支使用 `npu_nvme_init`、`npu_nvme_write_batch`、`npu_nvme_read_batch` 等，不再带 `transfer_` 前缀；`npu_nvme_get_total_blocks` 返回的是总字节数。
+6. **HookManager 事件分发**：forward hook 负责 `extract` + `d2h` + `d2s`；pre_forward hook 负责 `wait_d2h` + `wait_d2s`；backward hook 负责 `h2d` + `s2d` 和 `wait_h2d` + `wait_s2d`。实现时 CPU 与 SSD 使用完全独立的接口：`_launch_d2h` / `_launch_d2s`、`_launch_h2d` / `_launch_s2d`、`_wait_d2h_and_release` / `_wait_d2s_and_release`、`_wait_h2d` / `_wait_s2d`，详见 `docs/SSD_Swap_Hook_Integration.md`。
+7. **SSD 异步/同步可切换**：`SwapManager(..., ssd_async_mode=True)` 时，`launch_d2s` / `launch_s2d` 立即返回，同步点在 `wait_d2s` / `wait_s2d`；`ssd_async_mode=False` 时走同步阻塞调用。当前 C API 本身阻塞，异步模式由 Python 层 `ThreadPoolExecutor` 包装实现。`tests/test_ssd_async.py` 用带延迟的 Fake Backend 专门验证了这一语义。
+8. **API 前缀**：public 分支使用 `npu_nvme_init`、`npu_nvme_write_batch`、`npu_nvme_read_batch` 等，不再带 `transfer_` 前缀；`npu_nvme_get_total_blocks` 返回的是总字节数。
 
 ## 6. 相关文件
 
@@ -143,9 +161,14 @@ torch.manual_seed(43)   # 输入 x
 ├── tests/test_npu_nvme_autograd.py          # 迁移语义测试
 ├── tests/test_swap_manager_integrated.py    # SwapManager CPU + SSD 集成测试
 ├── tests/test_hook_manager_dispatch.py      # HookManager CPU/SSD 分发测试
+├── tests/test_ssd_async.py                  # SSD 异步/同步语义测试（fake backend）
+├── tests/test_ssd_async_real.py             # SSD 异步语义测试（真实 NVMe，需 sudo）
+├── run_ssd_async_test.sh                    # SSD 异步语义测试入口（fake backend）
+├── run_ssd_async_real_test.sh               # SSD 异步语义测试入口（真实 NVMe，需 sudo）
 ├── swap_manager/swapManager.py              # SwapTensor / SwapTensorSSD / SwapManager
 ├── swap_manager/hook.py                     # HookManager 双路径分发
-└── swap_manager/npu_nvme_backend.py         # 已适配 public 分支 API
+├── swap_manager/npu_nvme_backend.py         # 已适配 public 分支 API
+└── docs/SSD_Swap_Hook_Integration.md        # SSD 卸载接口设计文档
 
 /home/user8/npu-nvme/
 ├── install/lib/libnpu_nvme.so               # public 分支产物

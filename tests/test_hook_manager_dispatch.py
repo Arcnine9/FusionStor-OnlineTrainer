@@ -11,6 +11,7 @@ can run without root / SPDK hugepages.
 import os
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 import torch
 import torch.nn as nn
 import torch_npu
@@ -30,6 +31,7 @@ class FakeNVMEBackend:
         self._storage = {}
         self._next_offset = 0
         self.total_bytes = 1024 * 1024 * 1024
+        self._executor = ThreadPoolExecutor(max_workers=1)
 
     def _alloc(self, nbytes: int) -> int:
         off = self._next_offset
@@ -47,7 +49,14 @@ class FakeNVMEBackend:
         src = self._storage[offset]
         tensor.copy_(src.to(tensor.device))
 
+    def write_tensor_async(self, tensor: torch.Tensor, offset=None, wait_event=None):
+        return self._executor.submit(self.write_tensor, tensor, offset)
+
+    def read_tensor_async(self, tensor: torch.Tensor, offset: int, wait_event=None):
+        return self._executor.submit(self.read_tensor, tensor, offset)
+
     def cleanup(self):
+        self._executor.shutdown(wait=True)
         self._storage.clear()
 
 
