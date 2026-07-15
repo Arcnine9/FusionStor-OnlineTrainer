@@ -60,6 +60,39 @@ bash run_autograd_test.sh
 - `tests/test_npu_nvme_autograd.py`
 - 对比 baseline、CPU 显式迁移、NVMe 显式迁移三者的 loss 与梯度，验证迁移操作是否破坏图。
 
+### 3.3 SwapManager 集成测试
+
+```bash
+cd /home/user8/FusionStor/OnlineTrainer
+# 无需 root：CPU + 软件模拟 SSD 路径
+/usr/bin/python tests/test_swap_manager_integrated.py
+
+# 需要 root：额外跑真实 NVMe 路径
+sudo bash -c "
+    source /home/user8/Ascend/ascend-toolkit/set_env.sh
+    export LD_LIBRARY_PATH=/home/user8/npu-nvme/install/lib:\$LD_LIBRARY_PATH
+    export PYTHONPATH=/home/user8/FusionStor/OnlineTrainer:\$PYTHONPATH
+    /usr/bin/python tests/test_swap_manager_integrated.py
+"
+```
+
+对应脚本：
+- `tests/test_swap_manager_integrated.py`
+- 验证 `SwapManager` + `SwapTensor`（CPU）和 `SwapTensorSSD`（NVMe）完整生命周期，并验证 restore 后 autograd 仍能正确回传梯度。
+
+### 3.4 HookManager 双路径分发测试
+
+```bash
+cd /home/user8/FusionStor/OnlineTrainer
+bash run_hook_dispatch_test.sh
+# 或
+/usr/bin/python tests/test_hook_manager_dispatch.py
+```
+
+对应脚本：
+- `tests/test_hook_manager_dispatch.py`
+- 使用 tiny MLP + 软件 FakeNVMEBackend，验证 `HookManager` 根据 `prefetch.config` 中的事件类型自动选择 CPU 路径（`d2h/h2d`）或 SSD 路径（`d2s/s2d`），并完成一轮 forward/backward。
+
 ## 4. 环境注意事项
 
 ### 4.1 sudo 与大页
@@ -94,7 +127,9 @@ torch.manual_seed(43)   # 输入 x
 2. **restore 时必须写回原 tensor 对象**（保持 `grad_fn`、version counter、shape/stride 不变），而不是返回一个新的 `torch.empty`。autograd 保存的是原 tensor 的引用，新对象无法替代。
 3. **同步点**：当前 npu-nvme backend 的 `write_tensor` / `read_tensor` 是阻塞调用（等待 SPDK completion），因此调用后数据已落盘/已回 NPU。若未来改为异步，需在 resize(0) 前确保 D2H 完成，在继续反向/前向前确保 H2D 完成。
 4. **迁移介质**：CPU pinned memory 和 NVMe SSD 在本测试中都验证通过；NVMe 路径可提供更大容量，CPU 路径延迟更低。
-5. **API 前缀**：public 分支使用 `npu_nvme_init`、`npu_nvme_write_batch`、`npu_nvme_read_batch` 等，不再带 `transfer_` 前缀；`npu_nvme_get_total_blocks` 返回的是总字节数。
+5. **SwapManager 双路径**：`SwapManager` 现在同时维护 `_swap_tensors`（CPU）和 `_swap_tensors_ssd`（NVMe）。`HookManager` 根据事件类型 `d2h/wait_d2h/h2d/wait_h2d` 走 CPU 路径，根据 `d2s/wait_d2s/s2d/wait_s2d` 走 SSD 路径，二者互为 peer，不互相干扰。
+6. **HookManager 事件分发**：forward hook 负责 `extract` + `d2h` + `d2s`；pre_forward hook 负责 `wait_d2h` + `wait_d2s`；backward hook 负责 `h2d` + `s2d` 和 `wait_h2d` + `wait_s2d`。实现时使用 `_launch_offload` / `_launch_prefetch` / `_wait_offload_and_release` 等统一方法，按 `medium`（`cpu`/`ssd`）分派。
+7. **API 前缀**：public 分支使用 `npu_nvme_init`、`npu_nvme_write_batch`、`npu_nvme_read_batch` 等，不再带 `transfer_` 前缀；`npu_nvme_get_total_blocks` 返回的是总字节数。
 
 ## 6. 相关文件
 
@@ -102,8 +137,14 @@ torch.manual_seed(43)   # 输入 x
 /home/user8/FusionStor/OnlineTrainer/
 ├── run_test.sh                              # 基础 API + 带宽测试入口
 ├── run_autograd_test.sh                     # 迁移语义测试入口
+├── run_swap_manager_test.sh                 # SwapManager 集成测试入口（sudo）
+├── run_hook_dispatch_test.sh                # HookManager 双路径分发测试入口
 ├── tests/test_npu_nvme_tensor.py            # 基础 API / 带宽测试
 ├── tests/test_npu_nvme_autograd.py          # 迁移语义测试
+├── tests/test_swap_manager_integrated.py    # SwapManager CPU + SSD 集成测试
+├── tests/test_hook_manager_dispatch.py      # HookManager CPU/SSD 分发测试
+├── swap_manager/swapManager.py              # SwapTensor / SwapTensorSSD / SwapManager
+├── swap_manager/hook.py                     # HookManager 双路径分发
 └── swap_manager/npu_nvme_backend.py         # 已适配 public 分支 API
 
 /home/user8/npu-nvme/
