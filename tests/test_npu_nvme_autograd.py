@@ -1,5 +1,12 @@
 #!/usr/bin/env python
-"""调试版：精确定位 migrate/resize/restore 前后 tensor 地址、version、数据变化。"""
+"""迁移语义测试：验证 NPU tensor -> 外部介质 -> resize(0) -> resize back -> 迁回 NPU
+是否破坏 PyTorch autograd 计算图。
+
+关键控制点：
+  1. 必须在 tensor 被前向消费完后才 resize(0)。
+  2. 必须在反向需要该 tensor 之前完成 restore。
+  3. 使用 torch.manual_seed（非 torch.npu.manual_seed）固定 CPU RNG，保证对比公平。
+"""
 
 import sys
 import time
@@ -18,7 +25,7 @@ CHUNK_SIZE = 4 * 1024 * 1024
 
 
 def make_model_and_input():
-    # nn.Linear 的 weight 初始化用 CPU RNG，torch.randn 也用 CPU RNG
+    # nn.Linear 初始化与 torch.randn 均使用 CPU RNG
     torch.manual_seed(42)
     model = nn.Sequential(
         nn.Linear(16, 32),
@@ -46,13 +53,6 @@ def collect_results(model, x, loss):
     }
 
 
-def tensor_info(label, t):
-    print(f"  [{label}] shape={tuple(t.shape)} data_ptr={t.data_ptr()} "
-          f"storage_ptr={t.untyped_storage().data_ptr()} "
-          f"storage_size={t.untyped_storage().size()} "
-          f"version={t._version} grad_fn={t.grad_fn}")
-
-
 def run_baseline():
     model, x = make_model_and_input()
     out = model(x)
@@ -61,12 +61,8 @@ def run_baseline():
     return collect_results(model, x, loss)
 
 
-def migrate_cpu_debug(tensor, label):
-    """CPU 迁移，带详细地址打印。"""
-    print(f"\n[{label} CPU migrate]")
-    tensor_info("before", tensor)
-    cpu_ref = tensor.detach().cpu().clone()
-
+def migrate_cpu(tensor):
+    """在正确时间点对 tensor 做 CPU 迁移：write -> resize(0) -> resize back -> read。"""
     storage_size = tensor.untyped_storage().size()
     cpu_buf = torch.empty(tensor.shape, dtype=tensor.dtype, device="cpu", pin_memory=True)
     cpu_buf.copy_(tensor)
@@ -74,53 +70,35 @@ def migrate_cpu_debug(tensor, label):
 
     with torch.no_grad():
         tensor.data.untyped_storage().resize_(0)
-    tensor_info("after resize(0)", tensor)
-
     with torch.no_grad():
         tensor.data.untyped_storage().resize_(storage_size)
-    tensor_info("after resize back", tensor)
-
     tensor.data.copy_(cpu_buf)
     torch.npu.synchronize()
-    tensor_info("after read back", tensor)
-
-    match = torch.allclose(tensor.detach().cpu(), cpu_ref, atol=1e-6)
-    print(f"  data_match_after_restore={match}")
 
 
-def migrate_nvme_debug(tensor, backend, label):
-    """NVMe 迁移，带详细地址打印。"""
-    print(f"\n[{label} NVMe migrate]")
-    tensor_info("before", tensor)
-    cpu_ref = tensor.detach().cpu().clone()
-
+def migrate_nvme(tensor, backend):
+    """在正确时间点对 tensor 做 NVMe 迁移：write -> resize(0) -> resize back -> read。"""
     storage_size = tensor.untyped_storage().size()
     offset = backend.write_tensor(tensor)
     torch.npu.synchronize()
-    print(f"  NVMe offset={offset}")
 
     with torch.no_grad():
         tensor.data.untyped_storage().resize_(0)
-    tensor_info("after resize(0)", tensor)
-
     with torch.no_grad():
         tensor.data.untyped_storage().resize_(storage_size)
-    tensor_info("after resize back", tensor)
-
     backend.read_tensor(tensor, offset)
     torch.npu.synchronize()
-    tensor_info("after read back", tensor)
-
-    match = torch.allclose(tensor.detach().cpu(), cpu_ref, atol=1e-6)
-    print(f"  data_match_after_restore={match}")
 
 
 def run_cpu_migration():
     model, x = make_model_and_input()
+
     h1 = model[0](x)
     h = model[1](h1)
-    h2 = model[2](h)
-    migrate_cpu_debug(h, "h")
+    h2 = model[2](h)      # h 已被 forward 消费完毕
+
+    migrate_cpu(h)        # 此时迁移 h：forward 不再需要，backward 尚未开始
+
     h2_relu = model[3](h2)
     out = model[4](h2_relu)
     loss = out.sum()
@@ -130,10 +108,13 @@ def run_cpu_migration():
 
 def run_nvme_migration(backend):
     model, x = make_model_and_input()
+
     h1 = model[0](x)
     h = model[1](h1)
-    h2 = model[2](h)
-    migrate_nvme_debug(h, backend, "h")
+    h2 = model[2](h)      # h 已被 forward 消费完毕
+
+    migrate_nvme(h, backend)
+
     h2_relu = model[3](h2)
     out = model[4](h2_relu)
     loss = out.sum()
@@ -171,9 +152,11 @@ def main():
 
         print("\n[2/3] CPU explicit migration")
         cpu = run_cpu_migration()
+        print("[OK] CPU migration done")
 
         print("\n[3/3] NVMe explicit migration")
         nvme = run_nvme_migration(backend)
+        print("[OK] NVMe migration done")
 
         cpu_ok = compare(base, cpu, "CPU migration")
         nvme_ok = compare(base, nvme, "NVMe migration")
