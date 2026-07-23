@@ -484,7 +484,7 @@ self._d2s_future = self.backend.write_tensor_async(
 ### 7.3 创建 SwapManager
 
 ```python
-from swap_manager.swapManager import SwapManager
+from swap_manager.swapManager   ort SwapManager
 from swap_manager.npu_nvme_backend import NPUNVMEBackend
 
 backend = NPUNVMEBackend(
