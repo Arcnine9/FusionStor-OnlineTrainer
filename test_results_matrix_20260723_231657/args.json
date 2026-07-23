@@ -1,0 +1,41 @@
+{
+  "models": [
+    "ResNet152"
+  ],
+  "batch_sizes": [
+    64,
+    128,
+    256,
+    384,
+    512
+  ],
+  "input_heights": [
+    224,
+    299,
+    320,
+    384
+  ],
+  "input_widths": [
+    224,
+    299,
+    320,
+    384
+  ],
+  "policies": [
+    "AscendHook",
+    "UNLIMITED"
+  ],
+  "gpu_memory_gb": [
+    54
+  ],
+  "device": 7,
+  "python": "/usr/bin/python",
+  "pre_profiling_runs": 1,
+  "pre_profiling_warmup": 1,
+  "gpg_timeout": 1800,
+  "pre_profiling_timeout": 3600,
+  "output_dir": "/home/user8/FusionStor/test_results_matrix_20260723_231657",
+  "skip_pre_profiling": false,
+  "dry_run": false,
+  "prune_factor": 1.5
+}

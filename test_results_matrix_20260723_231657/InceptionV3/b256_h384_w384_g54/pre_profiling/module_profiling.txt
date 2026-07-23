@@ -1,0 +1,1257 @@
+# Module Profiling Results (NPU:7)
+# Total modules: 313
+# Format: HookID | ModuleName | Type | FWD(us) | BWD(us) | Input | Output | Params
+====================================================================================================
+
+Hook:1 | Conv2d_1a_3x3.conv | Type:Conv2d | FWD:5626.91±0.00us | BWD:58074.31±0.00us | In:(256, 3, 384, 384) | Out:(256, 32, 191, 191) | Params:864
+# RAW_FWD: [5626.9122287631035]
+# RAW_BWD: [58074.30623099208]
+
+Hook:2 | Conv2d_1a_3x3.bn | Type:BatchNorm2d | FWD:3931.40±0.00us | BWD:39291.74±0.00us | In:(256, 32, 191, 191) | Out:(256, 32, 191, 191) | Params:64
+# RAW_FWD: [3931.395709514618]
+# RAW_BWD: [39291.738998144865]
+
+Hook:3 | relu_relu | Type:ReLU | FWD:1972.78±0.00us | BWD:0.00±0.00us | In:(256, 32, 191, 191) | Out:(256, 32, 191, 191) | Params:0
+# RAW_FWD: [1972.7777689695358]
+# RAW_BWD: [0]
+
+Hook:4 | Conv2d_2a_3x3.conv | Type:Conv2d | FWD:7069.57±0.00us | BWD:50417.97±0.00us | In:(256, 32, 191, 191) | Out:(256, 32, 189, 189) | Params:9216
+# RAW_FWD: [7069.568615406752]
+# RAW_BWD: [50417.9741255939]
+
+Hook:5 | Conv2d_2a_3x3.bn | Type:BatchNorm2d | FWD:3765.83±0.00us | BWD:38685.38±0.00us | In:(256, 32, 189, 189) | Out:(256, 32, 189, 189) | Params:64
+# RAW_FWD: [3765.825182199478]
+# RAW_BWD: [38685.37722155452]
+
+Hook:6 | relu_relu_1 | Type:ReLU | FWD:1936.12±0.00us | BWD:0.00±0.00us | In:(256, 32, 189, 189) | Out:(256, 32, 189, 189) | Params:0
+# RAW_FWD: [1936.1181184649467]
+# RAW_BWD: [0]
+
+Hook:7 | Conv2d_2b_3x3.conv | Type:Conv2d | FWD:9748.97±0.00us | BWD:87339.00±0.00us | In:(256, 32, 189, 189) | Out:(256, 64, 189, 189) | Params:18432
+# RAW_FWD: [9748.970158398151]
+# RAW_BWD: [87339.00496736169]
+
+Hook:8 | Conv2d_2b_3x3.bn | Type:BatchNorm2d | FWD:6351.41±0.00us | BWD:77504.55±0.00us | In:(256, 64, 189, 189) | Out:(256, 64, 189, 189) | Params:128
+# RAW_FWD: [6351.405289024115]
+# RAW_BWD: [77504.55383211374]
+
+Hook:9 | relu_relu_2 | Type:ReLU | FWD:3767.85±0.00us | BWD:0.00±0.00us | In:(256, 64, 189, 189) | Out:(256, 64, 189, 189) | Params:0
+# RAW_FWD: [3767.8549997508526]
+# RAW_BWD: [0]
+
+Hook:10 | maxpool1 | Type:MaxPool2d | FWD:21344.49±0.00us | BWD:0.00±0.00us | In:(256, 64, 189, 189) | Out:(256, 64, 94, 94) | Params:0
+# RAW_FWD: [21344.487089663744]
+# RAW_BWD: [0]
+
+Hook:11 | Conv2d_3b_1x1.conv | Type:Conv2d | FWD:3491.08±0.00us | BWD:27223.77±0.00us | In:(256, 64, 94, 94) | Out:(256, 80, 94, 94) | Params:5120
+# RAW_FWD: [3491.0840913653374]
+# RAW_BWD: [27223.7709723413]
+
+Hook:12 | Conv2d_3b_1x1.bn | Type:BatchNorm2d | FWD:2117.18±0.00us | BWD:24316.11±0.00us | In:(256, 80, 94, 94) | Out:(256, 80, 94, 94) | Params:160
+# RAW_FWD: [2117.1788685023785]
+# RAW_BWD: [24316.109251230955]
+
+Hook:13 | relu_relu_3 | Type:ReLU | FWD:1230.41±0.00us | BWD:0.00±0.00us | In:(256, 80, 94, 94) | Out:(256, 80, 94, 94) | Params:0
+# RAW_FWD: [1230.4149568080902]
+# RAW_BWD: [0]
+
+Hook:14 | Conv2d_4a_3x3.conv | Type:Conv2d | FWD:9397.77±0.00us | BWD:68986.09±0.00us | In:(256, 80, 94, 94) | Out:(256, 192, 92, 92) | Params:138240
+# RAW_FWD: [9397.767949849367]
+# RAW_BWD: [68986.09036579728]
+
+Hook:15 | Conv2d_4a_3x3.bn | Type:BatchNorm2d | FWD:4261.01±0.00us | BWD:59111.45±0.00us | In:(256, 192, 92, 92) | Out:(256, 192, 92, 92) | Params:384
+# RAW_FWD: [4261.007998138666]
+# RAW_BWD: [59111.45033314824]
+
+Hook:16 | relu_relu_4 | Type:ReLU | FWD:2698.33±0.00us | BWD:0.00±0.00us | In:(256, 192, 92, 92) | Out:(256, 192, 92, 92) | Params:0
+# RAW_FWD: [2698.3311399817467]
+# RAW_BWD: [0]
+
+Hook:17 | maxpool2 | Type:MaxPool2d | FWD:13357.08±0.00us | BWD:0.00±0.00us | In:(256, 192, 92, 92) | Out:(256, 192, 45, 45) | Params:0
+# RAW_FWD: [13357.08424448967]
+# RAW_BWD: [0]
+
+Hook:18 | Mixed_5b.branch1x1.conv | Type:Conv2d | FWD:1569.90±0.00us | BWD:7480.90±0.00us | In:(256, 192, 45, 45) | Out:(256, 64, 45, 45) | Params:12288
+# RAW_FWD: [1569.896936416626]
+# RAW_BWD: [7480.899803340435]
+
+Hook:19 | Mixed_5b.branch1x1.bn | Type:BatchNorm2d | FWD:816.38±0.00us | BWD:5031.21±0.00us | In:(256, 64, 45, 45) | Out:(256, 64, 45, 45) | Params:128
+# RAW_FWD: [816.3829334080219]
+# RAW_BWD: [5031.210836023092]
+
+Hook:20 | relu_relu_5 | Type:ReLU | FWD:305.15±0.00us | BWD:0.00±0.00us | In:(256, 64, 45, 45) | Out:(256, 64, 45, 45) | Params:0
+# RAW_FWD: [305.15156686306]
+# RAW_BWD: [0]
+
+Hook:21 | Mixed_5b.branch5x5_1.conv | Type:Conv2d | FWD:1415.72±0.00us | BWD:6411.02±0.00us | In:(256, 192, 45, 45) | Out:(256, 48, 45, 45) | Params:9216
+# RAW_FWD: [1415.7160185277462]
+# RAW_BWD: [6411.01598739624]
+
+Hook:22 | Mixed_5b.branch5x5_1.bn | Type:BatchNorm2d | FWD:676.81±0.00us | BWD:3848.89±0.00us | In:(256, 48, 45, 45) | Out:(256, 48, 45, 45) | Params:96
+# RAW_FWD: [676.8116727471352]
+# RAW_BWD: [3848.894964903593]
+
+Hook:23 | relu_relu_6 | Type:ReLU | FWD:146.93±0.00us | BWD:0.00±0.00us | In:(256, 48, 45, 45) | Out:(256, 48, 45, 45) | Params:0
+# RAW_FWD: [146.93010598421097]
+# RAW_BWD: [0]
+
+Hook:24 | Mixed_5b.branch5x5_2.conv | Type:Conv2d | FWD:1491.17±0.00us | BWD:7341.36±0.00us | In:(256, 48, 45, 45) | Out:(256, 64, 45, 45) | Params:76800
+# RAW_FWD: [1491.1657199263573]
+# RAW_BWD: [7341.358810663223]
+
+Hook:25 | Mixed_5b.branch5x5_2.bn | Type:BatchNorm2d | FWD:817.80±0.00us | BWD:5050.33±0.00us | In:(256, 64, 45, 45) | Out:(256, 64, 45, 45) | Params:128
+# RAW_FWD: [817.8032003343105]
+# RAW_BWD: [5050.329957157373]
+
+Hook:26 | relu_relu_7 | Type:ReLU | FWD:271.43±0.00us | BWD:0.00±0.00us | In:(256, 64, 45, 45) | Out:(256, 64, 45, 45) | Params:0
+# RAW_FWD: [271.43070474267006]
+# RAW_BWD: [0]
+
+Hook:27 | Mixed_5b.branch3x3dbl_1.conv | Type:Conv2d | FWD:1567.75±0.00us | BWD:7480.04±0.00us | In:(256, 192, 45, 45) | Out:(256, 64, 45, 45) | Params:12288
+# RAW_FWD: [1567.7460469305515]
+# RAW_BWD: [7480.040192604065]
+
+Hook:28 | Mixed_5b.branch3x3dbl_1.bn | Type:BatchNorm2d | FWD:816.00±0.00us | BWD:5040.45±0.00us | In:(256, 64, 45, 45) | Out:(256, 64, 45, 45) | Params:128
+# RAW_FWD: [816.0029537975788]
+# RAW_BWD: [5040.45095294714]
+
+Hook:29 | relu_relu_8 | Type:ReLU | FWD:303.10±0.00us | BWD:0.00±0.00us | In:(256, 64, 45, 45) | Out:(256, 64, 45, 45) | Params:0
+# RAW_FWD: [303.101260215044]
+# RAW_BWD: [0]
+
+Hook:30 | Mixed_5b.branch3x3dbl_2.conv | Type:Conv2d | FWD:1178.00±0.00us | BWD:8391.64±0.00us | In:(256, 64, 45, 45) | Out:(256, 96, 45, 45) | Params:55296
+# RAW_FWD: [1178.0038475990295]
+# RAW_BWD: [8391.64387434721]
+
+Hook:31 | Mixed_5b.branch3x3dbl_2.bn | Type:BatchNorm2d | FWD:1065.28±0.00us | BWD:7499.52±0.00us | In:(256, 96, 45, 45) | Out:(256, 96, 45, 45) | Params:192
+# RAW_FWD: [1065.284013748169]
+# RAW_BWD: [7499.52020123601]
+
+Hook:32 | relu_relu_9 | Type:ReLU | FWD:411.80±0.00us | BWD:0.00±0.00us | In:(256, 96, 45, 45) | Out:(256, 96, 45, 45) | Params:0
+# RAW_FWD: [411.8019714951515]
+# RAW_BWD: [0]
+
+Hook:33 | Mixed_5b.branch3x3dbl_3.conv | Type:Conv2d | FWD:1491.16±0.00us | BWD:9330.66±0.00us | In:(256, 96, 45, 45) | Out:(256, 96, 45, 45) | Params:82944
+# RAW_FWD: [1491.1559410393238]
+# RAW_BWD: [9330.658242106438]
+
+Hook:34 | Mixed_5b.branch3x3dbl_3.bn | Type:BatchNorm2d | FWD:1105.60±0.00us | BWD:7487.59±0.00us | In:(256, 96, 45, 45) | Out:(256, 96, 45, 45) | Params:192
+# RAW_FWD: [1105.6042276322842]
+# RAW_BWD: [7487.589959055185]
+
+Hook:35 | relu_relu_10 | Type:ReLU | FWD:397.61±0.00us | BWD:0.00±0.00us | In:(256, 96, 45, 45) | Out:(256, 96, 45, 45) | Params:0
+# RAW_FWD: [397.6118750870228]
+# RAW_BWD: [0]
+
+Hook:36 | avgpool_avg_pool2d.avgpool | Type:AvgPool2d | FWD:3188.01±0.00us | BWD:0.00±0.00us | In:(256, 192, 45, 45) | Out:(256, 192, 45, 45) | Params:0
+# RAW_FWD: [3188.0130991339684]
+# RAW_BWD: [0]
+
+Hook:37 | Mixed_5b.branch_pool.conv | Type:Conv2d | FWD:1373.06±0.00us | BWD:5379.79±0.00us | In:(256, 192, 45, 45) | Out:(256, 32, 45, 45) | Params:6144
+# RAW_FWD: [1373.0558566749096]
+# RAW_BWD: [5379.791837185621]
+
+Hook:38 | Mixed_5b.branch_pool.bn | Type:BatchNorm2d | FWD:571.19±0.00us | BWD:2645.44±0.00us | In:(256, 32, 45, 45) | Out:(256, 32, 45, 45) | Params:64
+# RAW_FWD: [571.1917765438557]
+# RAW_BWD: [2645.440399646759]
+
+Hook:39 | relu_relu_11 | Type:ReLU | FWD:118.97±0.00us | BWD:0.00±0.00us | In:(256, 32, 45, 45) | Out:(256, 32, 45, 45) | Params:0
+# RAW_FWD: [118.96993964910507]
+# RAW_BWD: [0]
+
+Hook:40 | cat_cat | Type:Concat | FWD:1865.04±0.00us | BWD:0.00±0.00us | In:(torch.Size([256, 256, 45, 45]), torch.Size([256, 256, 45, 45])) | Out:(256, 512, 45, 45) | Params:0
+# RAW_FWD: [1865.037251263857]
+# RAW_BWD: [0]
+
+Hook:41 | Mixed_5c.branch1x1.conv | Type:Conv2d | FWD:1868.16±0.00us | BWD:8541.37±0.00us | In:(256, 256, 45, 45) | Out:(256, 64, 45, 45) | Params:16384
+# RAW_FWD: [1868.1571818888187]
+# RAW_BWD: [8541.374932974577]
+
+Hook:42 | Mixed_5c.branch1x1.bn | Type:BatchNorm2d | FWD:813.49±0.00us | BWD:5029.36±0.00us | In:(256, 64, 45, 45) | Out:(256, 64, 45, 45) | Params:128
+# RAW_FWD: [813.4930394589901]
+# RAW_BWD: [5029.359832406044]
+
+Hook:43 | relu_relu_12 | Type:ReLU | FWD:275.63±0.00us | BWD:0.00±0.00us | In:(256, 64, 45, 45) | Out:(256, 64, 45, 45) | Params:0
+# RAW_FWD: [275.63096955418587]
+# RAW_BWD: [0]
+
+Hook:44 | Mixed_5c.branch5x5_1.conv | Type:Conv2d | FWD:1787.38±0.00us | BWD:7469.64±0.00us | In:(256, 256, 45, 45) | Out:(256, 48, 45, 45) | Params:12288
+# RAW_FWD: [1787.377055734396]
+# RAW_BWD: [7469.6410447359085]
+
+Hook:45 | Mixed_5c.branch5x5_1.bn | Type:BatchNorm2d | FWD:662.88±0.00us | BWD:3825.69±0.00us | In:(256, 48, 45, 45) | Out:(256, 48, 45, 45) | Params:96
+# RAW_FWD: [662.8828123211861]
+# RAW_BWD: [3825.6850093603134]
+
+Hook:46 | relu_relu_13 | Type:ReLU | FWD:146.06±0.00us | BWD:0.00±0.00us | In:(256, 48, 45, 45) | Out:(256, 48, 45, 45) | Params:0
+# RAW_FWD: [146.0602506995201]
+# RAW_BWD: [0]
+
+Hook:47 | Mixed_5c.branch5x5_2.conv | Type:Conv2d | FWD:1489.99±0.00us | BWD:7328.71±0.00us | In:(256, 48, 45, 45) | Out:(256, 64, 45, 45) | Params:76800
+# RAW_FWD: [1489.9857342243195]
+# RAW_BWD: [7328.7091217935085]
+
+Hook:48 | Mixed_5c.branch5x5_2.bn | Type:BatchNorm2d | FWD:819.12±0.00us | BWD:5050.17±0.00us | In:(256, 64, 45, 45) | Out:(256, 64, 45, 45) | Params:128
+# RAW_FWD: [819.1228844225407]
+# RAW_BWD: [5050.1711666584015]
+
+Hook:49 | relu_relu_14 | Type:ReLU | FWD:283.71±0.00us | BWD:0.00±0.00us | In:(256, 64, 45, 45) | Out:(256, 64, 45, 45) | Params:0
+# RAW_FWD: [283.71112421154976]
+# RAW_BWD: [0]
+
+Hook:50 | Mixed_5c.branch3x3dbl_1.conv | Type:Conv2d | FWD:1869.89±0.00us | BWD:8537.38±0.00us | In:(256, 256, 45, 45) | Out:(256, 64, 45, 45) | Params:16384
+# RAW_FWD: [1869.887113571167]
+# RAW_BWD: [8537.37536817789]
+
+Hook:51 | Mixed_5c.branch3x3dbl_1.bn | Type:BatchNorm2d | FWD:818.30±0.00us | BWD:5026.17±0.00us | In:(256, 64, 45, 45) | Out:(256, 64, 45, 45) | Params:128
+# RAW_FWD: [818.3037862181664]
+# RAW_BWD: [5026.170983910561]
+
+Hook:52 | relu_relu_15 | Type:ReLU | FWD:286.91±0.00us | BWD:0.00±0.00us | In:(256, 64, 45, 45) | Out:(256, 64, 45, 45) | Params:0
+# RAW_FWD: [286.91114857792854]
+# RAW_BWD: [0]
+
+Hook:53 | Mixed_5c.branch3x3dbl_2.conv | Type:Conv2d | FWD:1188.48±0.00us | BWD:8365.46±0.00us | In:(256, 64, 45, 45) | Out:(256, 96, 45, 45) | Params:55296
+# RAW_FWD: [1188.4751729667187]
+# RAW_BWD: [8365.464396774769]
+
+Hook:54 | Mixed_5c.branch3x3dbl_2.bn | Type:BatchNorm2d | FWD:1072.60±0.00us | BWD:7481.91±0.00us | In:(256, 96, 45, 45) | Out:(256, 96, 45, 45) | Params:192
+# RAW_FWD: [1072.5953616201878]
+# RAW_BWD: [7481.910288333893]
+
+Hook:55 | relu_relu_16 | Type:ReLU | FWD:400.42±0.00us | BWD:0.00±0.00us | In:(256, 96, 45, 45) | Out:(256, 96, 45, 45) | Params:0
+# RAW_FWD: [400.4212096333504]
+# RAW_BWD: [0]
+
+Hook:56 | Mixed_5c.branch3x3dbl_3.conv | Type:Conv2d | FWD:1473.05±0.00us | BWD:9318.13±0.00us | In:(256, 96, 45, 45) | Out:(256, 96, 45, 45) | Params:82944
+# RAW_FWD: [1473.0459079146385]
+# RAW_BWD: [9318.127762526274]
+
+Hook:57 | Mixed_5c.branch3x3dbl_3.bn | Type:BatchNorm2d | FWD:1081.65±0.00us | BWD:7492.70±0.00us | In:(256, 96, 45, 45) | Out:(256, 96, 45, 45) | Params:192
+# RAW_FWD: [1081.6538706421852]
+# RAW_BWD: [7492.700591683388]
+
+Hook:58 | relu_relu_17 | Type:ReLU | FWD:389.98±0.00us | BWD:0.00±0.00us | In:(256, 96, 45, 45) | Out:(256, 96, 45, 45) | Params:0
+# RAW_FWD: [389.9820148944855]
+# RAW_BWD: [0]
+
+Hook:59 | avgpool_avg_pool2d_1.avgpool | Type:AvgPool2d | FWD:4181.76±0.00us | BWD:0.00±0.00us | In:(256, 256, 45, 45) | Out:(256, 256, 45, 45) | Params:0
+# RAW_FWD: [4181.757103651762]
+# RAW_BWD: [0]
+
+Hook:60 | Mixed_5c.branch_pool.conv | Type:Conv2d | FWD:1865.77±0.00us | BWD:8543.84±0.00us | In:(256, 256, 45, 45) | Out:(256, 64, 45, 45) | Params:16384
+# RAW_FWD: [1865.7678738236427]
+# RAW_BWD: [8543.843869119883]
+
+Hook:61 | Mixed_5c.branch_pool.bn | Type:BatchNorm2d | FWD:850.39±0.00us | BWD:5050.57±0.00us | In:(256, 64, 45, 45) | Out:(256, 64, 45, 45) | Params:128
+# RAW_FWD: [850.3934368491173]
+# RAW_BWD: [5050.571169704199]
+
+Hook:62 | relu_relu_18 | Type:ReLU | FWD:258.44±0.00us | BWD:0.00±0.00us | In:(256, 64, 45, 45) | Out:(256, 64, 45, 45) | Params:0
+# RAW_FWD: [258.4410831332207]
+# RAW_BWD: [0]
+
+Hook:63 | cat_cat_1 | Type:Concat | FWD:2126.32±0.00us | BWD:0.00±0.00us | In:(torch.Size([256, 288, 45, 45]), torch.Size([256, 288, 45, 45])) | Out:(256, 576, 45, 45) | Params:0
+# RAW_FWD: [2126.3188682496548]
+# RAW_BWD: [0]
+
+Hook:64 | Mixed_5d.branch1x1.conv | Type:Conv2d | FWD:2076.48±0.00us | BWD:9089.76±0.00us | In:(256, 288, 45, 45) | Out:(256, 64, 45, 45) | Params:18432
+# RAW_FWD: [2076.47867500782]
+# RAW_BWD: [9089.757222682238]
+
+Hook:65 | Mixed_5d.branch1x1.bn | Type:BatchNorm2d | FWD:835.23±0.00us | BWD:5038.06±0.00us | In:(256, 64, 45, 45) | Out:(256, 64, 45, 45) | Params:128
+# RAW_FWD: [835.2338336408138]
+# RAW_BWD: [5038.060713559389]
+
+Hook:66 | relu_relu_19 | Type:ReLU | FWD:280.71±0.00us | BWD:0.00±0.00us | In:(256, 64, 45, 45) | Out:(256, 64, 45, 45) | Params:0
+# RAW_FWD: [280.7117998600006]
+# RAW_BWD: [0]
+
+Hook:67 | Mixed_5d.branch5x5_1.conv | Type:Conv2d | FWD:1934.43±0.00us | BWD:7984.76±0.00us | In:(256, 288, 45, 45) | Out:(256, 48, 45, 45) | Params:13824
+# RAW_FWD: [1934.428233653307]
+# RAW_BWD: [7984.763011336327]
+
+Hook:68 | Mixed_5d.branch5x5_1.bn | Type:BatchNorm2d | FWD:690.43±0.00us | BWD:3828.82±0.00us | In:(256, 48, 45, 45) | Out:(256, 48, 45, 45) | Params:96
+# RAW_FWD: [690.4331967234612]
+# RAW_BWD: [3828.8161158561707]
+
+Hook:69 | relu_relu_20 | Type:ReLU | FWD:113.74±0.00us | BWD:0.00±0.00us | In:(256, 48, 45, 45) | Out:(256, 48, 45, 45) | Params:0
+# RAW_FWD: [113.74102905392647]
+# RAW_BWD: [0]
+
+Hook:70 | Mixed_5d.branch5x5_2.conv | Type:Conv2d | FWD:1483.05±0.00us | BWD:7471.28±0.00us | In:(256, 48, 45, 45) | Out:(256, 64, 45, 45) | Params:76800
+# RAW_FWD: [1483.0459840595722]
+# RAW_BWD: [7471.280172467232]
+
+Hook:71 | Mixed_5d.branch5x5_2.bn | Type:BatchNorm2d | FWD:822.53±0.00us | BWD:5034.36±0.00us | In:(256, 64, 45, 45) | Out:(256, 64, 45, 45) | Params:128
+# RAW_FWD: [822.5343190133572]
+# RAW_BWD: [5034.361034631729]
+
+Hook:72 | relu_relu_21 | Type:ReLU | FWD:269.20±0.00us | BWD:0.00±0.00us | In:(256, 64, 45, 45) | Out:(256, 64, 45, 45) | Params:0
+# RAW_FWD: [269.2011184990406]
+# RAW_BWD: [0]
+
+Hook:73 | Mixed_5d.branch3x3dbl_1.conv | Type:Conv2d | FWD:2097.84±0.00us | BWD:9086.61±0.00us | In:(256, 288, 45, 45) | Out:(256, 64, 45, 45) | Params:18432
+# RAW_FWD: [2097.838092595339]
+# RAW_BWD: [9086.6070240736]
+
+Hook:74 | Mixed_5d.branch3x3dbl_1.bn | Type:BatchNorm2d | FWD:824.21±0.00us | BWD:5071.23±0.00us | In:(256, 64, 45, 45) | Out:(256, 64, 45, 45) | Params:128
+# RAW_FWD: [824.2130279541016]
+# RAW_BWD: [5071.230232715607]
+
+Hook:75 | relu_relu_22 | Type:ReLU | FWD:300.01±0.00us | BWD:0.00±0.00us | In:(256, 64, 45, 45) | Out:(256, 64, 45, 45) | Params:0
+# RAW_FWD: [300.0120632350445]
+# RAW_BWD: [0]
+
+Hook:76 | Mixed_5d.branch3x3dbl_2.conv | Type:Conv2d | FWD:1167.49±0.00us | BWD:8368.39±0.00us | In:(256, 64, 45, 45) | Out:(256, 96, 45, 45) | Params:55296
+# RAW_FWD: [1167.485024780035]
+# RAW_BWD: [8368.39433759451]
+
+Hook:77 | Mixed_5d.branch3x3dbl_2.bn | Type:BatchNorm2d | FWD:1059.45±0.00us | BWD:7487.02±0.00us | In:(256, 96, 45, 45) | Out:(256, 96, 45, 45) | Params:192
+# RAW_FWD: [1059.4544000923634]
+# RAW_BWD: [7487.020455300808]
+
+Hook:78 | relu_relu_23 | Type:ReLU | FWD:391.82±0.00us | BWD:0.00±0.00us | In:(256, 96, 45, 45) | Out:(256, 96, 45, 45) | Params:0
+# RAW_FWD: [391.82184264063835]
+# RAW_BWD: [0]
+
+Hook:79 | Mixed_5d.branch3x3dbl_3.conv | Type:Conv2d | FWD:1477.83±0.00us | BWD:9322.34±0.00us | In:(256, 96, 45, 45) | Out:(256, 96, 45, 45) | Params:82944
+# RAW_FWD: [1477.8259210288525]
+# RAW_BWD: [9322.337806224823]
+
+Hook:80 | Mixed_5d.branch3x3dbl_3.bn | Type:BatchNorm2d | FWD:1060.04±0.00us | BWD:7475.85±0.00us | In:(256, 96, 45, 45) | Out:(256, 96, 45, 45) | Params:192
+# RAW_FWD: [1060.0448586046696]
+# RAW_BWD: [7475.8511036634445]
+
+Hook:81 | relu_relu_24 | Type:ReLU | FWD:388.48±0.00us | BWD:0.00±0.00us | In:(256, 96, 45, 45) | Out:(256, 96, 45, 45) | Params:0
+# RAW_FWD: [388.4807229042053]
+# RAW_BWD: [0]
+
+Hook:82 | avgpool_avg_pool2d_2.avgpool | Type:AvgPool2d | FWD:4674.83±0.00us | BWD:0.00±0.00us | In:(256, 288, 45, 45) | Out:(256, 288, 45, 45) | Params:0
+# RAW_FWD: [4674.829076975584]
+# RAW_BWD: [0]
+
+Hook:83 | Mixed_5d.branch_pool.conv | Type:Conv2d | FWD:2073.29±0.00us | BWD:9089.43±0.00us | In:(256, 288, 45, 45) | Out:(256, 64, 45, 45) | Params:18432
+# RAW_FWD: [2073.2879638671875]
+# RAW_BWD: [9089.427068829536]
+
+Hook:84 | Mixed_5d.branch_pool.bn | Type:BatchNorm2d | FWD:832.04±0.00us | BWD:5052.06±0.00us | In:(256, 64, 45, 45) | Out:(256, 64, 45, 45) | Params:128
+# RAW_FWD: [832.0440538227558]
+# RAW_BWD: [5052.059888839722]
+
+Hook:85 | relu_relu_25 | Type:ReLU | FWD:283.32±0.00us | BWD:0.00±0.00us | In:(256, 64, 45, 45) | Out:(256, 64, 45, 45) | Params:0
+# RAW_FWD: [283.3209000527859]
+# RAW_BWD: [0]
+
+Hook:86 | cat_cat_2 | Type:Concat | FWD:2116.72±0.00us | BWD:0.00±0.00us | In:(torch.Size([256, 288, 45, 45]), torch.Size([256, 288, 45, 45])) | Out:(256, 576, 45, 45) | Params:0
+# RAW_FWD: [2116.7187951505184]
+# RAW_BWD: [0]
+
+Hook:87 | Mixed_6a.branch3x3.conv | Type:Conv2d | FWD:6174.13±0.00us | BWD:26658.03±0.00us | In:(256, 288, 45, 45) | Out:(256, 384, 22, 22) | Params:995328
+# RAW_FWD: [6174.125242978334]
+# RAW_BWD: [26658.02789852023]
+
+Hook:88 | Mixed_6a.branch3x3.bn | Type:BatchNorm2d | FWD:1038.76±0.00us | BWD:7001.03±0.00us | In:(256, 384, 22, 22) | Out:(256, 384, 22, 22) | Params:768
+# RAW_FWD: [1038.764137774706]
+# RAW_BWD: [7001.0279305279255]
+
+Hook:89 | relu_relu_26 | Type:ReLU | FWD:386.92±0.00us | BWD:0.00±0.00us | In:(256, 384, 22, 22) | Out:(256, 384, 22, 22) | Params:0
+# RAW_FWD: [386.9212232530117]
+# RAW_BWD: [0]
+
+Hook:90 | Mixed_6a.branch3x3dbl_1.conv | Type:Conv2d | FWD:2059.27±0.00us | BWD:9098.45±0.00us | In:(256, 288, 45, 45) | Out:(256, 64, 45, 45) | Params:18432
+# RAW_FWD: [2059.2687651515007]
+# RAW_BWD: [9098.447393625975]
+
+Hook:91 | Mixed_6a.branch3x3dbl_1.bn | Type:BatchNorm2d | FWD:844.51±0.00us | BWD:5048.99±0.00us | In:(256, 64, 45, 45) | Out:(256, 64, 45, 45) | Params:128
+# RAW_FWD: [844.5139974355698]
+# RAW_BWD: [5048.991180956364]
+
+Hook:92 | relu_relu_27 | Type:ReLU | FWD:285.88±0.00us | BWD:0.00±0.00us | In:(256, 64, 45, 45) | Out:(256, 64, 45, 45) | Params:0
+# RAW_FWD: [285.8811058104038]
+# RAW_BWD: [0]
+
+Hook:93 | Mixed_6a.branch3x3dbl_2.conv | Type:Conv2d | FWD:1168.98±0.00us | BWD:8361.68±0.00us | In:(256, 64, 45, 45) | Out:(256, 96, 45, 45) | Params:55296
+# RAW_FWD: [1168.9839884638786]
+# RAW_BWD: [8361.683692783117]
+
+Hook:94 | Mixed_6a.branch3x3dbl_2.bn | Type:BatchNorm2d | FWD:1063.70±0.00us | BWD:7879.36±0.00us | In:(256, 96, 45, 45) | Out:(256, 96, 45, 45) | Params:192
+# RAW_FWD: [1063.7049563229084]
+# RAW_BWD: [7879.361975938082]
+
+Hook:95 | relu_relu_28 | Type:ReLU | FWD:390.37±0.00us | BWD:0.00±0.00us | In:(256, 96, 45, 45) | Out:(256, 96, 45, 45) | Params:0
+# RAW_FWD: [390.37130773067474]
+# RAW_BWD: [0]
+
+Hook:96 | Mixed_6a.branch3x3dbl_3.conv | Type:Conv2d | FWD:809.56±0.00us | BWD:4084.69±0.00us | In:(256, 96, 45, 45) | Out:(256, 96, 22, 22) | Params:82944
+# RAW_FWD: [809.5628581941128]
+# RAW_BWD: [4084.68721434474]
+
+Hook:97 | Mixed_6a.branch3x3dbl_3.bn | Type:BatchNorm2d | FWD:478.71±0.00us | BWD:2004.86±0.00us | In:(256, 96, 22, 22) | Out:(256, 96, 22, 22) | Params:192
+# RAW_FWD: [478.71097922325134]
+# RAW_BWD: [2004.8581063747406]
+
+Hook:98 | relu_relu_29 | Type:ReLU | FWD:134.14±0.00us | BWD:0.00±0.00us | In:(256, 96, 22, 22) | Out:(256, 96, 22, 22) | Params:0
+# RAW_FWD: [134.1402530670166]
+# RAW_BWD: [0]
+
+Hook:99 | maxpool_max_pool2d | Type:MaxPool2d | FWD:5558.08±0.00us | BWD:0.00±0.00us | In:(256, 288, 45, 45) | Out:(256, 288, 22, 22) | Params:0
+# RAW_FWD: [5558.081902563572]
+# RAW_BWD: [0]
+
+Hook:100 | cat_cat_3 | Type:Concat | FWD:1345.02±0.00us | BWD:0.00±0.00us | In:(torch.Size([256, 768, 22, 22]), torch.Size([256, 768, 22, 22])) | Out:(256, 1536, 22, 22) | Params:0
+# RAW_FWD: [1345.024909824133]
+# RAW_BWD: [0]
+
+Hook:101 | Mixed_6b.branch1x1.conv | Type:Conv2d | FWD:1845.84±0.00us | BWD:7021.22±0.00us | In:(256, 768, 22, 22) | Out:(256, 192, 22, 22) | Params:147456
+# RAW_FWD: [1845.8366394042969]
+# RAW_BWD: [7021.219003945589]
+
+Hook:102 | Mixed_6b.branch1x1.bn | Type:BatchNorm2d | FWD:654.65±0.00us | BWD:3701.58±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:384
+# RAW_FWD: [654.6531803905964]
+# RAW_BWD: [3701.5751004219055]
+
+Hook:103 | relu_relu_30 | Type:ReLU | FWD:127.75±0.00us | BWD:0.00±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:0
+# RAW_FWD: [127.75138020515442]
+# RAW_BWD: [0]
+
+Hook:104 | Mixed_6b.branch7x7_1.conv | Type:Conv2d | FWD:1456.36±0.00us | BWD:5544.04±0.00us | In:(256, 768, 22, 22) | Out:(256, 128, 22, 22) | Params:98304
+# RAW_FWD: [1456.3556760549545]
+# RAW_BWD: [5544.042214751244]
+
+Hook:105 | Mixed_6b.branch7x7_1.bn | Type:BatchNorm2d | FWD:539.80±0.00us | BWD:2554.24±0.00us | In:(256, 128, 22, 22) | Out:(256, 128, 22, 22) | Params:256
+# RAW_FWD: [539.8020148277283]
+# RAW_BWD: [2554.240170866251]
+
+Hook:106 | relu_relu_31 | Type:ReLU | FWD:119.05±0.00us | BWD:0.00±0.00us | In:(256, 128, 22, 22) | Out:(256, 128, 22, 22) | Params:0
+# RAW_FWD: [119.05096471309662]
+# RAW_BWD: [0]
+
+Hook:107 | Mixed_6b.branch7x7_2.conv | Type:Conv2d | FWD:599.80±0.00us | BWD:3080.02±0.00us | In:(256, 128, 22, 22) | Out:(256, 128, 22, 22) | Params:114688
+# RAW_FWD: [599.8020060360432]
+# RAW_BWD: [3080.022055655718]
+
+Hook:108 | Mixed_6b.branch7x7_2.bn | Type:BatchNorm2d | FWD:519.76±0.00us | BWD:2561.05±0.00us | In:(256, 128, 22, 22) | Out:(256, 128, 22, 22) | Params:256
+# RAW_FWD: [519.7622813284397]
+# RAW_BWD: [2561.0500015318394]
+
+Hook:109 | relu_relu_32 | Type:ReLU | FWD:245.75±0.00us | BWD:0.00±0.00us | In:(256, 128, 22, 22) | Out:(256, 128, 22, 22) | Params:0
+# RAW_FWD: [245.75088173151016]
+# RAW_BWD: [0]
+
+Hook:110 | Mixed_6b.branch7x7_3.conv | Type:Conv2d | FWD:791.89±0.00us | BWD:4396.90±0.00us | In:(256, 128, 22, 22) | Out:(256, 192, 22, 22) | Params:172032
+# RAW_FWD: [791.8928749859333]
+# RAW_BWD: [4396.897740662098]
+
+Hook:111 | Mixed_6b.branch7x7_3.bn | Type:BatchNorm2d | FWD:650.66±0.00us | BWD:3701.41±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:384
+# RAW_FWD: [650.6619974970818]
+# RAW_BWD: [3701.405134052038]
+
+Hook:112 | relu_relu_33 | Type:ReLU | FWD:118.43±0.00us | BWD:0.00±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:0
+# RAW_FWD: [118.4297725558281]
+# RAW_BWD: [0]
+
+Hook:113 | Mixed_6b.branch7x7dbl_1.conv | Type:Conv2d | FWD:1429.80±0.00us | BWD:5539.71±0.00us | In:(256, 768, 22, 22) | Out:(256, 128, 22, 22) | Params:98304
+# RAW_FWD: [1429.7952875494957]
+# RAW_BWD: [5539.712030440569]
+
+Hook:114 | Mixed_6b.branch7x7dbl_1.bn | Type:BatchNorm2d | FWD:506.48±0.00us | BWD:2551.48±0.00us | In:(256, 128, 22, 22) | Out:(256, 128, 22, 22) | Params:256
+# RAW_FWD: [506.481621414423]
+# RAW_BWD: [2551.480196416378]
+
+Hook:115 | relu_relu_34 | Type:ReLU | FWD:98.69±0.00us | BWD:0.00±0.00us | In:(256, 128, 22, 22) | Out:(256, 128, 22, 22) | Params:0
+# RAW_FWD: [98.68992492556572]
+# RAW_BWD: [0]
+
+Hook:116 | Mixed_6b.branch7x7dbl_2.conv | Type:Conv2d | FWD:606.22±0.00us | BWD:3093.80±0.00us | In:(256, 128, 22, 22) | Out:(256, 128, 22, 22) | Params:114688
+# RAW_FWD: [606.222078204155]
+# RAW_BWD: [3093.8019044697285]
+
+Hook:117 | Mixed_6b.branch7x7dbl_2.bn | Type:BatchNorm2d | FWD:521.84±0.00us | BWD:2566.88±0.00us | In:(256, 128, 22, 22) | Out:(256, 128, 22, 22) | Params:256
+# RAW_FWD: [521.8423902988434]
+# RAW_BWD: [2566.8800808489323]
+
+Hook:118 | relu_relu_35 | Type:ReLU | FWD:97.50±0.00us | BWD:0.00±0.00us | In:(256, 128, 22, 22) | Out:(256, 128, 22, 22) | Params:0
+# RAW_FWD: [97.50016033649445]
+# RAW_BWD: [0]
+
+Hook:119 | Mixed_6b.branch7x7dbl_3.conv | Type:Conv2d | FWD:593.24±0.00us | BWD:3096.51±0.00us | In:(256, 128, 22, 22) | Out:(256, 128, 22, 22) | Params:114688
+# RAW_FWD: [593.2431668043137]
+# RAW_BWD: [3096.512984484434]
+
+Hook:120 | Mixed_6b.branch7x7dbl_3.bn | Type:BatchNorm2d | FWD:513.55±0.00us | BWD:2557.31±0.00us | In:(256, 128, 22, 22) | Out:(256, 128, 22, 22) | Params:256
+# RAW_FWD: [513.5522224009037]
+# RAW_BWD: [2557.3098100721836]
+
+Hook:121 | relu_relu_36 | Type:ReLU | FWD:97.28±0.00us | BWD:0.00±0.00us | In:(256, 128, 22, 22) | Out:(256, 128, 22, 22) | Params:0
+# RAW_FWD: [97.28036820888519]
+# RAW_BWD: [0]
+
+Hook:122 | Mixed_6b.branch7x7dbl_4.conv | Type:Conv2d | FWD:593.65±0.00us | BWD:3098.20±0.00us | In:(256, 128, 22, 22) | Out:(256, 128, 22, 22) | Params:114688
+# RAW_FWD: [593.6520174145699]
+# RAW_BWD: [3098.2019379734993]
+
+Hook:123 | Mixed_6b.branch7x7dbl_4.bn | Type:BatchNorm2d | FWD:507.05±0.00us | BWD:2551.14±0.00us | In:(256, 128, 22, 22) | Out:(256, 128, 22, 22) | Params:256
+# RAW_FWD: [507.05205649137497]
+# RAW_BWD: [2551.141194999218]
+
+Hook:124 | relu_relu_37 | Type:ReLU | FWD:97.65±0.00us | BWD:0.00±0.00us | In:(256, 128, 22, 22) | Out:(256, 128, 22, 22) | Params:0
+# RAW_FWD: [97.65103459358215]
+# RAW_BWD: [0]
+
+Hook:125 | Mixed_6b.branch7x7dbl_5.conv | Type:Conv2d | FWD:782.33±0.00us | BWD:4384.49±0.00us | In:(256, 128, 22, 22) | Out:(256, 192, 22, 22) | Params:172032
+# RAW_FWD: [782.3333144187927]
+# RAW_BWD: [4384.487867355347]
+
+Hook:126 | Mixed_6b.branch7x7dbl_5.bn | Type:BatchNorm2d | FWD:641.08±0.00us | BWD:3683.45±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:384
+# RAW_FWD: [641.0833448171616]
+# RAW_BWD: [3683.445043861866]
+
+Hook:127 | relu_relu_38 | Type:ReLU | FWD:116.83±0.00us | BWD:0.00±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:0
+# RAW_FWD: [116.8297603726387]
+# RAW_BWD: [0]
+
+Hook:128 | avgpool_avg_pool2d_3.avgpool | Type:AvgPool2d | FWD:2945.32±0.00us | BWD:0.00±0.00us | In:(256, 768, 22, 22) | Out:(256, 768, 22, 22) | Params:0
+# RAW_FWD: [2945.3220777213573]
+# RAW_BWD: [0]
+
+Hook:129 | Mixed_6b.branch_pool.conv | Type:Conv2d | FWD:1908.38±0.00us | BWD:7004.92±0.00us | In:(256, 768, 22, 22) | Out:(256, 192, 22, 22) | Params:147456
+# RAW_FWD: [1908.3782099187374]
+# RAW_BWD: [7004.918064922094]
+
+Hook:130 | Mixed_6b.branch_pool.bn | Type:BatchNorm2d | FWD:648.11±0.00us | BWD:3692.04±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:384
+# RAW_FWD: [648.1129676103592]
+# RAW_BWD: [3692.0448765158653]
+
+Hook:131 | relu_relu_39 | Type:ReLU | FWD:124.56±0.00us | BWD:0.00±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:0
+# RAW_FWD: [124.5611347258091]
+# RAW_BWD: [0]
+
+Hook:132 | cat_cat_4 | Type:Concat | FWD:1344.77±0.00us | BWD:0.00±0.00us | In:(torch.Size([256, 768, 22, 22]), torch.Size([256, 768, 22, 22])) | Out:(256, 1536, 22, 22) | Params:0
+# RAW_FWD: [1344.7650708258152]
+# RAW_BWD: [0]
+
+Hook:133 | Mixed_6c.branch1x1.conv | Type:Conv2d | FWD:1823.28±0.00us | BWD:6996.58±0.00us | In:(256, 768, 22, 22) | Out:(256, 192, 22, 22) | Params:147456
+# RAW_FWD: [1823.2776783406734]
+# RAW_BWD: [6996.578071266413]
+
+Hook:134 | Mixed_6c.branch1x1.bn | Type:BatchNorm2d | FWD:678.46±0.00us | BWD:3695.23±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:384
+# RAW_FWD: [678.4629076719284]
+# RAW_BWD: [3695.225343108177]
+
+Hook:135 | relu_relu_40 | Type:ReLU | FWD:117.98±0.00us | BWD:0.00±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:0
+# RAW_FWD: [117.97994375228882]
+# RAW_BWD: [0]
+
+Hook:136 | Mixed_6c.branch7x7_1.conv | Type:Conv2d | FWD:2548.41±0.00us | BWD:7163.95±0.00us | In:(256, 768, 22, 22) | Out:(256, 160, 22, 22) | Params:122880
+# RAW_FWD: [2548.4110228717327]
+# RAW_BWD: [7163.948845118284]
+
+Hook:137 | Mixed_6c.branch7x7_1.bn | Type:BatchNorm2d | FWD:566.93±0.00us | BWD:3153.74±0.00us | In:(256, 160, 22, 22) | Out:(256, 160, 22, 22) | Params:320
+# RAW_FWD: [566.9319070875645]
+# RAW_BWD: [3153.7432223558426]
+
+Hook:138 | relu_relu_41 | Type:ReLU | FWD:136.15±0.00us | BWD:0.00±0.00us | In:(256, 160, 22, 22) | Out:(256, 160, 22, 22) | Params:0
+# RAW_FWD: [136.15144416689873]
+# RAW_BWD: [0]
+
+Hook:139 | Mixed_6c.branch7x7_2.conv | Type:Conv2d | FWD:852.89±0.00us | BWD:4340.26±0.00us | In:(256, 160, 22, 22) | Out:(256, 160, 22, 22) | Params:179200
+# RAW_FWD: [852.8931066393852]
+# RAW_BWD: [4340.257029980421]
+
+Hook:140 | Mixed_6c.branch7x7_2.bn | Type:BatchNorm2d | FWD:559.19±0.00us | BWD:3117.48±0.00us | In:(256, 160, 22, 22) | Out:(256, 160, 22, 22) | Params:320
+# RAW_FWD: [559.1916851699352]
+# RAW_BWD: [3117.4831092357635]
+
+Hook:141 | relu_relu_42 | Type:ReLU | FWD:105.61±0.00us | BWD:0.00±0.00us | In:(256, 160, 22, 22) | Out:(256, 160, 22, 22) | Params:0
+# RAW_FWD: [105.61104863882065]
+# RAW_BWD: [0]
+
+Hook:142 | Mixed_6c.branch7x7_3.conv | Type:Conv2d | FWD:1045.62±0.00us | BWD:5168.72±0.00us | In:(256, 160, 22, 22) | Out:(256, 192, 22, 22) | Params:215040
+# RAW_FWD: [1045.6237941980362]
+# RAW_BWD: [5168.721079826355]
+
+Hook:143 | Mixed_6c.branch7x7_3.bn | Type:BatchNorm2d | FWD:655.93±0.00us | BWD:3694.92±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:384
+# RAW_FWD: [655.9332832694054]
+# RAW_BWD: [3694.9152126908302]
+
+Hook:144 | relu_relu_43 | Type:ReLU | FWD:134.86±0.00us | BWD:0.00±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:0
+# RAW_FWD: [134.85969975590706]
+# RAW_BWD: [0]
+
+Hook:145 | Mixed_6c.branch7x7dbl_1.conv | Type:Conv2d | FWD:2518.48±0.00us | BWD:7194.07±0.00us | In:(256, 768, 22, 22) | Out:(256, 160, 22, 22) | Params:122880
+# RAW_FWD: [2518.479712307453]
+# RAW_BWD: [7194.070145487785]
+
+Hook:146 | Mixed_6c.branch7x7dbl_1.bn | Type:BatchNorm2d | FWD:564.17±0.00us | BWD:3149.29±0.00us | In:(256, 160, 22, 22) | Out:(256, 160, 22, 22) | Params:320
+# RAW_FWD: [564.1719326376915]
+# RAW_BWD: [3149.29336309433]
+
+Hook:147 | relu_relu_44 | Type:ReLU | FWD:103.87±0.00us | BWD:0.00±0.00us | In:(256, 160, 22, 22) | Out:(256, 160, 22, 22) | Params:0
+# RAW_FWD: [103.86994108557701]
+# RAW_BWD: [0]
+
+Hook:148 | Mixed_6c.branch7x7dbl_2.conv | Type:Conv2d | FWD:844.23±0.00us | BWD:4362.37±0.00us | In:(256, 160, 22, 22) | Out:(256, 160, 22, 22) | Params:179200
+# RAW_FWD: [844.2332036793232]
+# RAW_BWD: [4362.368024885654]
+
+Hook:149 | Mixed_6c.branch7x7dbl_2.bn | Type:BatchNorm2d | FWD:558.50±0.00us | BWD:3115.15±0.00us | In:(256, 160, 22, 22) | Out:(256, 160, 22, 22) | Params:320
+# RAW_FWD: [558.5020408034325]
+# RAW_BWD: [3115.152008831501]
+
+Hook:150 | relu_relu_45 | Type:ReLU | FWD:108.76±0.00us | BWD:0.00±0.00us | In:(256, 160, 22, 22) | Out:(256, 160, 22, 22) | Params:0
+# RAW_FWD: [108.7612472474575]
+# RAW_BWD: [0]
+
+Hook:151 | Mixed_6c.branch7x7dbl_3.conv | Type:Conv2d | FWD:848.75±0.00us | BWD:4360.49±0.00us | In:(256, 160, 22, 22) | Out:(256, 160, 22, 22) | Params:179200
+# RAW_FWD: [848.7529121339321]
+# RAW_BWD: [4360.487684607506]
+
+Hook:152 | Mixed_6c.branch7x7dbl_3.bn | Type:BatchNorm2d | FWD:549.04±0.00us | BWD:3146.53±0.00us | In:(256, 160, 22, 22) | Out:(256, 160, 22, 22) | Params:320
+# RAW_FWD: [549.0421317517757]
+# RAW_BWD: [3146.533388644457]
+
+Hook:153 | relu_relu_46 | Type:ReLU | FWD:102.82±0.00us | BWD:0.00±0.00us | In:(256, 160, 22, 22) | Out:(256, 160, 22, 22) | Params:0
+# RAW_FWD: [102.82080620527267]
+# RAW_BWD: [0]
+
+Hook:154 | Mixed_6c.branch7x7dbl_4.conv | Type:Conv2d | FWD:842.37±0.00us | BWD:4346.47±0.00us | In:(256, 160, 22, 22) | Out:(256, 160, 22, 22) | Params:179200
+# RAW_FWD: [842.3728868365288]
+# RAW_BWD: [4346.468020230532]
+
+Hook:155 | Mixed_6c.branch7x7dbl_4.bn | Type:BatchNorm2d | FWD:591.34±0.00us | BWD:3122.51±0.00us | In:(256, 160, 22, 22) | Out:(256, 160, 22, 22) | Params:320
+# RAW_FWD: [591.3418717682362]
+# RAW_BWD: [3122.5117854774]
+
+Hook:156 | relu_relu_47 | Type:ReLU | FWD:113.24±0.00us | BWD:0.00±0.00us | In:(256, 160, 22, 22) | Out:(256, 160, 22, 22) | Params:0
+# RAW_FWD: [113.23997750878334]
+# RAW_BWD: [0]
+
+Hook:157 | Mixed_6c.branch7x7dbl_5.conv | Type:Conv2d | FWD:907.75±0.00us | BWD:5038.65±0.00us | In:(256, 160, 22, 22) | Out:(256, 192, 22, 22) | Params:215040
+# RAW_FWD: [907.7540598809719]
+# RAW_BWD: [5038.651172071695]
+
+Hook:158 | Mixed_6c.branch7x7dbl_5.bn | Type:BatchNorm2d | FWD:660.67±0.00us | BWD:3708.60±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:384
+# RAW_FWD: [660.6727838516235]
+# RAW_BWD: [3708.604723215103]
+
+Hook:159 | relu_relu_48 | Type:ReLU | FWD:131.44±0.00us | BWD:0.00±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:0
+# RAW_FWD: [131.43988326191902]
+# RAW_BWD: [0]
+
+Hook:160 | avgpool_avg_pool2d_4.avgpool | Type:AvgPool2d | FWD:2952.82±0.00us | BWD:0.00±0.00us | In:(256, 768, 22, 22) | Out:(256, 768, 22, 22) | Params:0
+# RAW_FWD: [2952.822018414736]
+# RAW_BWD: [0]
+
+Hook:161 | Mixed_6c.branch_pool.conv | Type:Conv2d | FWD:1831.64±0.00us | BWD:7002.96±0.00us | In:(256, 768, 22, 22) | Out:(256, 192, 22, 22) | Params:147456
+# RAW_FWD: [1831.637229770422]
+# RAW_BWD: [7002.958096563816]
+
+Hook:162 | Mixed_6c.branch_pool.bn | Type:BatchNorm2d | FWD:626.81±0.00us | BWD:3701.07±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:384
+# RAW_FWD: [626.8131546676159]
+# RAW_BWD: [3701.074980199337]
+
+Hook:163 | relu_relu_49 | Type:ReLU | FWD:125.30±0.00us | BWD:0.00±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:0
+# RAW_FWD: [125.30013918876648]
+# RAW_BWD: [0]
+
+Hook:164 | cat_cat_5 | Type:Concat | FWD:1323.09±0.00us | BWD:0.00±0.00us | In:(torch.Size([256, 768, 22, 22]), torch.Size([256, 768, 22, 22])) | Out:(256, 1536, 22, 22) | Params:0
+# RAW_FWD: [1323.0852782726288]
+# RAW_BWD: [0]
+
+Hook:165 | Mixed_6d.branch1x1.conv | Type:Conv2d | FWD:1828.83±0.00us | BWD:6999.94±0.00us | In:(256, 768, 22, 22) | Out:(256, 192, 22, 22) | Params:147456
+# RAW_FWD: [1828.8269639015198]
+# RAW_BWD: [6999.937817454338]
+
+Hook:166 | Mixed_6d.branch1x1.bn | Type:BatchNorm2d | FWD:637.86±0.00us | BWD:3716.45±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:384
+# RAW_FWD: [637.8632970154285]
+# RAW_BWD: [3716.4450623095036]
+
+Hook:167 | relu_relu_50 | Type:ReLU | FWD:107.58±0.00us | BWD:0.00±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:0
+# RAW_FWD: [107.58079588413239]
+# RAW_BWD: [0]
+
+Hook:168 | Mixed_6d.branch7x7_1.conv | Type:Conv2d | FWD:2516.89±0.00us | BWD:7212.45±0.00us | In:(256, 768, 22, 22) | Out:(256, 160, 22, 22) | Params:122880
+# RAW_FWD: [2516.890410333872]
+# RAW_BWD: [7212.450262159109]
+
+Hook:169 | Mixed_6d.branch7x7_1.bn | Type:BatchNorm2d | FWD:580.81±0.00us | BWD:3125.38±0.00us | In:(256, 160, 22, 22) | Out:(256, 160, 22, 22) | Params:320
+# RAW_FWD: [580.8123387396336]
+# RAW_BWD: [3125.3830529749393]
+
+Hook:170 | relu_relu_51 | Type:ReLU | FWD:105.60±0.00us | BWD:0.00±0.00us | In:(256, 160, 22, 22) | Out:(256, 160, 22, 22) | Params:0
+# RAW_FWD: [105.60080409049988]
+# RAW_BWD: [0]
+
+Hook:171 | Mixed_6d.branch7x7_2.conv | Type:Conv2d | FWD:837.69±0.00us | BWD:4337.30±0.00us | In:(256, 160, 22, 22) | Out:(256, 160, 22, 22) | Params:179200
+# RAW_FWD: [837.6939222216606]
+# RAW_BWD: [4337.296821177006]
+
+Hook:172 | Mixed_6d.branch7x7_2.bn | Type:BatchNorm2d | FWD:557.48±0.00us | BWD:3124.87±0.00us | In:(256, 160, 22, 22) | Out:(256, 160, 22, 22) | Params:320
+# RAW_FWD: [557.4822425842285]
+# RAW_BWD: [3124.8731538653374]
+
+Hook:173 | relu_relu_52 | Type:ReLU | FWD:106.33±0.00us | BWD:0.00±0.00us | In:(256, 160, 22, 22) | Out:(256, 160, 22, 22) | Params:0
+# RAW_FWD: [106.3300296664238]
+# RAW_BWD: [0]
+
+Hook:174 | Mixed_6d.branch7x7_3.conv | Type:Conv2d | FWD:1036.46±0.00us | BWD:5179.54±0.00us | In:(256, 160, 22, 22) | Out:(256, 192, 22, 22) | Params:215040
+# RAW_FWD: [1036.464236676693]
+# RAW_BWD: [5179.542116820812]
+
+Hook:175 | Mixed_6d.branch7x7_3.bn | Type:BatchNorm2d | FWD:671.17±0.00us | BWD:3716.91±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:384
+# RAW_FWD: [671.1729802191257]
+# RAW_BWD: [3716.9051356613636]
+
+Hook:176 | relu_relu_53 | Type:ReLU | FWD:132.52±0.00us | BWD:0.00±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:0
+# RAW_FWD: [132.52068310976028]
+# RAW_BWD: [0]
+
+Hook:177 | Mixed_6d.branch7x7dbl_1.conv | Type:Conv2d | FWD:2531.97±0.00us | BWD:7211.85±0.00us | In:(256, 768, 22, 22) | Out:(256, 160, 22, 22) | Params:122880
+# RAW_FWD: [2531.9699198007584]
+# RAW_BWD: [7211.849093437195]
+
+Hook:178 | Mixed_6d.branch7x7dbl_1.bn | Type:BatchNorm2d | FWD:565.18±0.00us | BWD:3126.76±0.00us | In:(256, 160, 22, 22) | Out:(256, 160, 22, 22) | Params:320
+# RAW_FWD: [565.181951969862]
+# RAW_BWD: [3126.7632730305195]
+
+Hook:179 | relu_relu_54 | Type:ReLU | FWD:104.06±0.00us | BWD:0.00±0.00us | In:(256, 160, 22, 22) | Out:(256, 160, 22, 22) | Params:0
+# RAW_FWD: [104.05993089079857]
+# RAW_BWD: [0]
+
+Hook:180 | Mixed_6d.branch7x7dbl_2.conv | Type:Conv2d | FWD:851.15±0.00us | BWD:4344.59±0.00us | In:(256, 160, 22, 22) | Out:(256, 160, 22, 22) | Params:179200
+# RAW_FWD: [851.1529304087162]
+# RAW_BWD: [4344.587214291096]
+
+Hook:181 | Mixed_6d.branch7x7dbl_2.bn | Type:BatchNorm2d | FWD:559.01±0.00us | BWD:3120.60±0.00us | In:(256, 160, 22, 22) | Out:(256, 160, 22, 22) | Params:320
+# RAW_FWD: [559.0119399130344]
+# RAW_BWD: [3120.602108538151]
+
+Hook:182 | relu_relu_55 | Type:ReLU | FWD:106.64±0.00us | BWD:0.00±0.00us | In:(256, 160, 22, 22) | Out:(256, 160, 22, 22) | Params:0
+# RAW_FWD: [106.64062574505806]
+# RAW_BWD: [0]
+
+Hook:183 | Mixed_6d.branch7x7dbl_3.conv | Type:Conv2d | FWD:835.28±0.00us | BWD:4345.53±0.00us | In:(256, 160, 22, 22) | Out:(256, 160, 22, 22) | Params:179200
+# RAW_FWD: [835.2831937372684]
+# RAW_BWD: [4345.528315752745]
+
+Hook:184 | Mixed_6d.branch7x7dbl_3.bn | Type:BatchNorm2d | FWD:576.50±0.00us | BWD:3118.03±0.00us | In:(256, 160, 22, 22) | Out:(256, 160, 22, 22) | Params:320
+# RAW_FWD: [576.5017122030258]
+# RAW_BWD: [3118.033055216074]
+
+Hook:185 | relu_relu_56 | Type:ReLU | FWD:102.18±0.00us | BWD:0.00±0.00us | In:(256, 160, 22, 22) | Out:(256, 160, 22, 22) | Params:0
+# RAW_FWD: [102.18098759651184]
+# RAW_BWD: [0]
+
+Hook:186 | Mixed_6d.branch7x7dbl_4.conv | Type:Conv2d | FWD:857.43±0.00us | BWD:4356.11±0.00us | In:(256, 160, 22, 22) | Out:(256, 160, 22, 22) | Params:179200
+# RAW_FWD: [857.4342355132103]
+# RAW_BWD: [4356.107674539089]
+
+Hook:187 | Mixed_6d.branch7x7dbl_4.bn | Type:BatchNorm2d | FWD:555.12±0.00us | BWD:3116.96±0.00us | In:(256, 160, 22, 22) | Out:(256, 160, 22, 22) | Params:320
+# RAW_FWD: [555.1218055188656]
+# RAW_BWD: [3116.962965577841]
+
+Hook:188 | relu_relu_57 | Type:ReLU | FWD:123.70±0.00us | BWD:0.00±0.00us | In:(256, 160, 22, 22) | Out:(256, 160, 22, 22) | Params:0
+# RAW_FWD: [123.69966134428978]
+# RAW_BWD: [0]
+
+Hook:189 | Mixed_6d.branch7x7dbl_5.conv | Type:Conv2d | FWD:911.74±0.00us | BWD:5047.47±0.00us | In:(256, 160, 22, 22) | Out:(256, 192, 22, 22) | Params:215040
+# RAW_FWD: [911.7438457906246]
+# RAW_BWD: [5047.471262514591]
+
+Hook:190 | Mixed_6d.branch7x7dbl_5.bn | Type:BatchNorm2d | FWD:664.58±0.00us | BWD:3722.87±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:384
+# RAW_FWD: [664.5834073424339]
+# RAW_BWD: [3722.8651344776154]
+
+Hook:191 | relu_relu_58 | Type:ReLU | FWD:129.87±0.00us | BWD:0.00±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:0
+# RAW_FWD: [129.87013906240463]
+# RAW_BWD: [0]
+
+Hook:192 | avgpool_avg_pool2d_5.avgpool | Type:AvgPool2d | FWD:2946.03±0.00us | BWD:0.00±0.00us | In:(256, 768, 22, 22) | Out:(256, 768, 22, 22) | Params:0
+# RAW_FWD: [2946.031279861927]
+# RAW_BWD: [0]
+
+Hook:193 | Mixed_6d.branch_pool.conv | Type:Conv2d | FWD:1843.68±0.00us | BWD:7011.27±0.00us | In:(256, 768, 22, 22) | Out:(256, 192, 22, 22) | Params:147456
+# RAW_FWD: [1843.6778336763382]
+# RAW_BWD: [7011.268753558397]
+
+Hook:194 | Mixed_6d.branch_pool.bn | Type:BatchNorm2d | FWD:634.89±0.00us | BWD:3719.65±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:384
+# RAW_FWD: [634.8928436636925]
+# RAW_BWD: [3719.646017998457]
+
+Hook:195 | relu_relu_59 | Type:ReLU | FWD:129.48±0.00us | BWD:0.00±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:0
+# RAW_FWD: [129.47991490364075]
+# RAW_BWD: [0]
+
+Hook:196 | cat_cat_6 | Type:Concat | FWD:1333.84±0.00us | BWD:0.00±0.00us | In:(torch.Size([256, 768, 22, 22]), torch.Size([256, 768, 22, 22])) | Out:(256, 1536, 22, 22) | Params:0
+# RAW_FWD: [1333.8360004127026]
+# RAW_BWD: [0]
+
+Hook:197 | Mixed_6e.branch1x1.conv | Type:Conv2d | FWD:1837.64±0.00us | BWD:6999.06±0.00us | In:(256, 768, 22, 22) | Out:(256, 192, 22, 22) | Params:147456
+# RAW_FWD: [1837.636809796095]
+# RAW_BWD: [6999.058648943901]
+
+Hook:198 | Mixed_6e.branch1x1.bn | Type:BatchNorm2d | FWD:640.73±0.00us | BWD:3712.46±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:384
+# RAW_FWD: [640.7331675291061]
+# RAW_BWD: [3712.455276399851]
+
+Hook:199 | relu_relu_60 | Type:ReLU | FWD:117.25±0.00us | BWD:0.00±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:0
+# RAW_FWD: [117.24978685379028]
+# RAW_BWD: [0]
+
+Hook:200 | Mixed_6e.branch7x7_1.conv | Type:Conv2d | FWD:1825.76±0.00us | BWD:7012.24±0.00us | In:(256, 768, 22, 22) | Out:(256, 192, 22, 22) | Params:147456
+# RAW_FWD: [1825.7577903568745]
+# RAW_BWD: [7012.238260358572]
+
+Hook:201 | Mixed_6e.branch7x7_1.bn | Type:BatchNorm2d | FWD:636.69±0.00us | BWD:3715.21±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:384
+# RAW_FWD: [636.6930902004242]
+# RAW_BWD: [3715.205006301403]
+
+Hook:202 | relu_relu_61 | Type:ReLU | FWD:110.82±0.00us | BWD:0.00±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:0
+# RAW_FWD: [110.82086712121964]
+# RAW_BWD: [0]
+
+Hook:203 | Mixed_6e.branch7x7_2.conv | Type:Conv2d | FWD:1057.48±0.00us | BWD:5157.72±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:258048
+# RAW_FWD: [1057.4846528470516]
+# RAW_BWD: [5157.720763236284]
+
+Hook:204 | Mixed_6e.branch7x7_2.bn | Type:BatchNorm2d | FWD:640.81±0.00us | BWD:3705.70±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:384
+# RAW_FWD: [640.8132612705231]
+# RAW_BWD: [3705.6952714920044]
+
+Hook:205 | relu_relu_62 | Type:ReLU | FWD:117.57±0.00us | BWD:0.00±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:0
+# RAW_FWD: [117.57109314203262]
+# RAW_BWD: [0]
+
+Hook:206 | Mixed_6e.branch7x7_3.conv | Type:Conv2d | FWD:1029.19±0.00us | BWD:5310.35±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:258048
+# RAW_FWD: [1029.1850194334984]
+# RAW_BWD: [5310.351960361004]
+
+Hook:207 | Mixed_6e.branch7x7_3.bn | Type:BatchNorm2d | FWD:657.26±0.00us | BWD:3706.31±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:384
+# RAW_FWD: [657.2618149220943]
+# RAW_BWD: [3706.3052877783775]
+
+Hook:208 | relu_relu_63 | Type:ReLU | FWD:110.31±0.00us | BWD:0.00±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:0
+# RAW_FWD: [110.31096801161766]
+# RAW_BWD: [0]
+
+Hook:209 | Mixed_6e.branch7x7dbl_1.conv | Type:Conv2d | FWD:1857.77±0.00us | BWD:7026.52±0.00us | In:(256, 768, 22, 22) | Out:(256, 192, 22, 22) | Params:147456
+# RAW_FWD: [1857.7678129076958]
+# RAW_BWD: [7026.519160717726]
+
+Hook:210 | Mixed_6e.branch7x7dbl_1.bn | Type:BatchNorm2d | FWD:654.45±0.00us | BWD:3712.49±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:384
+# RAW_FWD: [654.4529460370541]
+# RAW_BWD: [3712.4850787222385]
+
+Hook:211 | relu_relu_64 | Type:ReLU | FWD:114.16±0.00us | BWD:0.00±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:0
+# RAW_FWD: [114.15965855121613]
+# RAW_BWD: [0]
+
+Hook:212 | Mixed_6e.branch7x7dbl_2.conv | Type:Conv2d | FWD:1031.78±0.00us | BWD:5306.09±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:258048
+# RAW_FWD: [1031.775027513504]
+# RAW_BWD: [5306.090693920851]
+
+Hook:213 | Mixed_6e.branch7x7dbl_2.bn | Type:BatchNorm2d | FWD:654.30±0.00us | BWD:3702.42±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:384
+# RAW_FWD: [654.303003102541]
+# RAW_BWD: [3702.424932271242]
+
+Hook:214 | relu_relu_65 | Type:ReLU | FWD:109.93±0.00us | BWD:0.00±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:0
+# RAW_FWD: [109.93005707859993]
+# RAW_BWD: [0]
+
+Hook:215 | Mixed_6e.branch7x7dbl_3.conv | Type:Conv2d | FWD:1050.41±0.00us | BWD:5162.25±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:258048
+# RAW_FWD: [1050.414051860571]
+# RAW_BWD: [5162.250716239214]
+
+Hook:216 | Mixed_6e.branch7x7dbl_3.bn | Type:BatchNorm2d | FWD:636.07±0.00us | BWD:3705.03±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:384
+# RAW_FWD: [636.0728293657303]
+# RAW_BWD: [3705.0251848995686]
+
+Hook:217 | relu_relu_66 | Type:ReLU | FWD:127.16±0.00us | BWD:0.00±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:0
+# RAW_FWD: [127.15999037027359]
+# RAW_BWD: [0]
+
+Hook:218 | Mixed_6e.branch7x7dbl_4.conv | Type:Conv2d | FWD:1022.61±0.00us | BWD:5312.32±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:258048
+# RAW_FWD: [1022.6140730082989]
+# RAW_BWD: [5312.320776283741]
+
+Hook:219 | Mixed_6e.branch7x7dbl_4.bn | Type:BatchNorm2d | FWD:640.26±0.00us | BWD:3680.97±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:384
+# RAW_FWD: [640.2633152902126]
+# RAW_BWD: [3680.9747107326984]
+
+Hook:220 | relu_relu_67 | Type:ReLU | FWD:111.48±0.00us | BWD:0.00±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:0
+# RAW_FWD: [111.4807091653347]
+# RAW_BWD: [0]
+
+Hook:221 | Mixed_6e.branch7x7dbl_5.conv | Type:Conv2d | FWD:1054.29±0.00us | BWD:5157.58±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:258048
+# RAW_FWD: [1054.293941706419]
+# RAW_BWD: [5157.581064850092]
+
+Hook:222 | Mixed_6e.branch7x7dbl_5.bn | Type:BatchNorm2d | FWD:634.76±0.00us | BWD:3707.27±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:384
+# RAW_FWD: [634.7629241645336]
+# RAW_BWD: [3707.2747945785522]
+
+Hook:223 | relu_relu_68 | Type:ReLU | FWD:108.97±0.00us | BWD:0.00±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:0
+# RAW_FWD: [108.9712604880333]
+# RAW_BWD: [0]
+
+Hook:224 | avgpool_avg_pool2d_6.avgpool | Type:AvgPool2d | FWD:2949.13±0.00us | BWD:0.00±0.00us | In:(256, 768, 22, 22) | Out:(256, 768, 22, 22) | Params:0
+# RAW_FWD: [2949.131652712822]
+# RAW_BWD: [0]
+
+Hook:225 | Mixed_6e.branch_pool.conv | Type:Conv2d | FWD:1836.53±0.00us | BWD:7014.95±0.00us | In:(256, 768, 22, 22) | Out:(256, 192, 22, 22) | Params:147456
+# RAW_FWD: [1836.5280702710152]
+# RAW_BWD: [7014.948409050703]
+
+Hook:226 | Mixed_6e.branch_pool.bn | Type:BatchNorm2d | FWD:636.33±0.00us | BWD:3694.40±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:384
+# RAW_FWD: [636.3317370414734]
+# RAW_BWD: [3694.3950690329075]
+
+Hook:227 | relu_relu_69 | Type:ReLU | FWD:129.68±0.00us | BWD:0.00±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:0
+# RAW_FWD: [129.68061491847038]
+# RAW_BWD: [0]
+
+Hook:228 | cat_cat_7 | Type:Concat | FWD:1331.48±0.00us | BWD:0.00±0.00us | In:(torch.Size([256, 768, 22, 22]), torch.Size([256, 768, 22, 22])) | Out:(256, 1536, 22, 22) | Params:0
+# RAW_FWD: [1331.4848765730858]
+# RAW_BWD: [0]
+
+Hook:229 | Mixed_7a.branch3x3_1.conv | Type:Conv2d | FWD:1825.76±0.00us | BWD:7025.58±0.00us | In:(256, 768, 22, 22) | Out:(256, 192, 22, 22) | Params:147456
+# RAW_FWD: [1825.7568590342999]
+# RAW_BWD: [7025.578059256077]
+
+Hook:230 | Mixed_7a.branch3x3_1.bn | Type:BatchNorm2d | FWD:662.25±0.00us | BWD:3707.16±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:384
+# RAW_FWD: [662.253238260746]
+# RAW_BWD: [3707.1648985147476]
+
+Hook:231 | relu_relu_70 | Type:ReLU | FWD:111.16±0.00us | BWD:0.00±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:0
+# RAW_FWD: [111.15986853837967]
+# RAW_BWD: [0]
+
+Hook:232 | Mixed_7a.branch3x3_2.conv | Type:Conv2d | FWD:889.90±0.00us | BWD:4210.13±0.00us | In:(256, 192, 22, 22) | Out:(256, 320, 10, 10) | Params:552960
+# RAW_FWD: [889.9038657546043]
+# RAW_BWD: [4210.127051919699]
+
+Hook:233 | Mixed_7a.branch3x3_2.bn | Type:BatchNorm2d | FWD:585.84±0.00us | BWD:1858.40±0.00us | In:(256, 320, 10, 10) | Out:(256, 320, 10, 10) | Params:640
+# RAW_FWD: [585.8419463038445]
+# RAW_BWD: [1858.3983182907104]
+
+Hook:234 | relu_relu_71 | Type:ReLU | FWD:110.70±0.00us | BWD:0.00±0.00us | In:(256, 320, 10, 10) | Out:(256, 320, 10, 10) | Params:0
+# RAW_FWD: [110.70072650909424]
+# RAW_BWD: [0]
+
+Hook:235 | Mixed_7a.branch7x7x3_1.conv | Type:Conv2d | FWD:1822.21±0.00us | BWD:7108.93±0.00us | In:(256, 768, 22, 22) | Out:(256, 192, 22, 22) | Params:147456
+# RAW_FWD: [1822.2080543637276]
+# RAW_BWD: [7108.929101377726]
+
+Hook:236 | Mixed_7a.branch7x7x3_1.bn | Type:BatchNorm2d | FWD:652.83±0.00us | BWD:3682.92±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:384
+# RAW_FWD: [652.8329104185104]
+# RAW_BWD: [3682.91512131691]
+
+Hook:237 | relu_relu_72 | Type:ReLU | FWD:112.07±0.00us | BWD:0.00±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:0
+# RAW_FWD: [112.0702363550663]
+# RAW_BWD: [0]
+
+Hook:238 | Mixed_7a.branch7x7x3_2.conv | Type:Conv2d | FWD:1045.34±0.00us | BWD:5296.97±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:258048
+# RAW_FWD: [1045.3350841999054]
+# RAW_BWD: [5296.971183270216]
+
+Hook:239 | Mixed_7a.branch7x7x3_2.bn | Type:BatchNorm2d | FWD:633.33±0.00us | BWD:3695.32±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:384
+# RAW_FWD: [633.3328783512115]
+# RAW_BWD: [3695.324994623661]
+
+Hook:240 | relu_relu_73 | Type:ReLU | FWD:129.90±0.00us | BWD:0.00±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:0
+# RAW_FWD: [129.90087270736694]
+# RAW_BWD: [0]
+
+Hook:241 | Mixed_7a.branch7x7x3_3.conv | Type:Conv2d | FWD:1018.17±0.00us | BWD:5451.03±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:258048
+# RAW_FWD: [1018.1744582951069]
+# RAW_BWD: [5451.03196054697]
+
+Hook:242 | Mixed_7a.branch7x7x3_3.bn | Type:BatchNorm2d | FWD:675.26±0.00us | BWD:3691.29±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:384
+# RAW_FWD: [675.261951982975]
+# RAW_BWD: [3691.2946961820126]
+
+Hook:243 | relu_relu_74 | Type:ReLU | FWD:119.16±0.00us | BWD:0.00±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 22, 22) | Params:0
+# RAW_FWD: [119.15992945432663]
+# RAW_BWD: [0]
+
+Hook:244 | Mixed_7a.branch7x7x3_4.conv | Type:Conv2d | FWD:661.43±0.00us | BWD:2733.48±0.00us | In:(256, 192, 22, 22) | Out:(256, 192, 10, 10) | Params:331776
+# RAW_FWD: [661.4332087337971]
+# RAW_BWD: [2733.481116592884]
+
+Hook:245 | Mixed_7a.branch7x7x3_4.bn | Type:BatchNorm2d | FWD:524.76±0.00us | BWD:1440.19±0.00us | In:(256, 192, 10, 10) | Out:(256, 192, 10, 10) | Params:384
+# RAW_FWD: [524.7620865702629]
+# RAW_BWD: [1440.1860535144806]
+
+Hook:246 | relu_relu_75 | Type:ReLU | FWD:106.88±0.00us | BWD:0.00±0.00us | In:(256, 192, 10, 10) | Out:(256, 192, 10, 10) | Params:0
+# RAW_FWD: [106.88090696930885]
+# RAW_BWD: [0]
+
+Hook:247 | maxpool_max_pool2d_1 | Type:MaxPool2d | FWD:4563.25±0.00us | BWD:0.00±0.00us | In:(256, 768, 22, 22) | Out:(256, 768, 10, 10) | Params:0
+# RAW_FWD: [4563.249181956053]
+# RAW_BWD: [0]
+
+Hook:248 | cat_cat_8 | Type:Concat | FWD:532.03±0.00us | BWD:0.00±0.00us | In:(torch.Size([256, 1280, 10, 10]), torch.Size([256, 1280, 10, 10])) | Out:(256, 2560, 10, 10) | Params:0
+# RAW_FWD: [532.0319905877113]
+# RAW_BWD: [0]
+
+Hook:249 | Mixed_7b.branch1x1.conv | Type:Conv2d | FWD:1089.79±0.00us | BWD:3968.23±0.00us | In:(256, 1280, 10, 10) | Out:(256, 320, 10, 10) | Params:409600
+# RAW_FWD: [1089.7940956056118]
+# RAW_BWD: [3968.2257920503616]
+
+Hook:250 | Mixed_7b.branch1x1.bn | Type:BatchNorm2d | FWD:591.39±0.00us | BWD:1846.04±0.00us | In:(256, 320, 10, 10) | Out:(256, 320, 10, 10) | Params:640
+# RAW_FWD: [591.3916975259781]
+# RAW_BWD: [1846.0373394191265]
+
+Hook:251 | relu_relu_76 | Type:ReLU | FWD:97.11±0.00us | BWD:0.00±0.00us | In:(256, 320, 10, 10) | Out:(256, 320, 10, 10) | Params:0
+# RAW_FWD: [97.11086750030518]
+# RAW_BWD: [0]
+
+Hook:252 | Mixed_7b.branch3x3_1.conv | Type:Conv2d | FWD:1138.37±0.00us | BWD:3911.85±0.00us | In:(256, 1280, 10, 10) | Out:(256, 384, 10, 10) | Params:491520
+# RAW_FWD: [1138.3742094039917]
+# RAW_BWD: [3911.845851689577]
+
+Hook:253 | Mixed_7b.branch3x3_1.bn | Type:BatchNorm2d | FWD:654.68±0.00us | BWD:2143.44±0.00us | In:(256, 384, 10, 10) | Out:(256, 384, 10, 10) | Params:768
+# RAW_FWD: [654.6820513904095]
+# RAW_BWD: [2143.437974154949]
+
+Hook:254 | relu_relu_77 | Type:ReLU | FWD:103.06±0.00us | BWD:0.00±0.00us | In:(256, 384, 10, 10) | Out:(256, 384, 10, 10) | Params:0
+# RAW_FWD: [103.06062176823616]
+# RAW_BWD: [0]
+
+Hook:255 | Mixed_7b.branch3x3_2a.conv | Type:Conv2d | FWD:633.68±0.00us | BWD:2750.49±0.00us | In:(256, 384, 10, 10) | Out:(256, 384, 10, 10) | Params:442368
+# RAW_FWD: [633.683055639267]
+# RAW_BWD: [2750.4912577569485]
+
+Hook:256 | Mixed_7b.branch3x3_2a.bn | Type:BatchNorm2d | FWD:632.23±0.00us | BWD:2144.05±0.00us | In:(256, 384, 10, 10) | Out:(256, 384, 10, 10) | Params:768
+# RAW_FWD: [632.2329863905907]
+# RAW_BWD: [2144.048921763897]
+
+Hook:257 | relu_relu_78 | Type:ReLU | FWD:99.86±0.00us | BWD:0.00±0.00us | In:(256, 384, 10, 10) | Out:(256, 384, 10, 10) | Params:0
+# RAW_FWD: [99.85966607928276]
+# RAW_BWD: [0]
+
+Hook:258 | Mixed_7b.branch3x3_2b.conv | Type:Conv2d | FWD:644.03±0.00us | BWD:2766.29±0.00us | In:(256, 384, 10, 10) | Out:(256, 384, 10, 10) | Params:442368
+# RAW_FWD: [644.0319120883942]
+# RAW_BWD: [2766.2906795740128]
+
+Hook:259 | Mixed_7b.branch3x3_2b.bn | Type:BatchNorm2d | FWD:639.86±0.00us | BWD:2146.19±0.00us | In:(256, 384, 10, 10) | Out:(256, 384, 10, 10) | Params:768
+# RAW_FWD: [639.8619152605534]
+# RAW_BWD: [2146.1891010403633]
+
+Hook:260 | relu_relu_79 | Type:ReLU | FWD:93.33±0.00us | BWD:0.00±0.00us | In:(256, 384, 10, 10) | Out:(256, 384, 10, 10) | Params:0
+# RAW_FWD: [93.32969784736633]
+# RAW_BWD: [0]
+
+Hook:261 | cat_cat_9 | Type:Concat | FWD:386.49±0.00us | BWD:0.00±0.00us | In:(torch.Size([256, 768, 10, 10]), torch.Size([256, 768, 10, 10])) | Out:(256, 1536, 10, 10) | Params:0
+# RAW_FWD: [386.4923492074013]
+# RAW_BWD: [0]
+
+Hook:262 | Mixed_7b.branch3x3dbl_1.conv | Type:Conv2d | FWD:1202.64±0.00us | BWD:4668.90±0.00us | In:(256, 1280, 10, 10) | Out:(256, 448, 10, 10) | Params:573440
+# RAW_FWD: [1202.6350013911724]
+# RAW_BWD: [4668.897949159145]
+
+Hook:263 | Mixed_7b.branch3x3dbl_1.bn | Type:BatchNorm2d | FWD:704.90±0.00us | BWD:2478.71±0.00us | In:(256, 448, 10, 10) | Out:(256, 448, 10, 10) | Params:896
+# RAW_FWD: [704.9026899039745]
+# RAW_BWD: [2478.710375726223]
+
+Hook:264 | relu_relu_80 | Type:ReLU | FWD:106.82±0.00us | BWD:0.00±0.00us | In:(256, 448, 10, 10) | Out:(256, 448, 10, 10) | Params:0
+# RAW_FWD: [106.82130232453346]
+# RAW_BWD: [0]
+
+Hook:265 | Mixed_7b.branch3x3dbl_2.conv | Type:Conv2d | FWD:1263.95±0.00us | BWD:4832.34±0.00us | In:(256, 448, 10, 10) | Out:(256, 384, 10, 10) | Params:1548288
+# RAW_FWD: [1263.9546766877174]
+# RAW_BWD: [4832.340404391289]
+
+Hook:266 | Mixed_7b.branch3x3dbl_2.bn | Type:BatchNorm2d | FWD:624.47±0.00us | BWD:2139.33±0.00us | In:(256, 384, 10, 10) | Out:(256, 384, 10, 10) | Params:768
+# RAW_FWD: [624.4718097150326]
+# RAW_BWD: [2139.3289789557457]
+
+Hook:267 | relu_relu_81 | Type:ReLU | FWD:115.25±0.00us | BWD:0.00±0.00us | In:(256, 384, 10, 10) | Out:(256, 384, 10, 10) | Params:0
+# RAW_FWD: [115.25070294737816]
+# RAW_BWD: [0]
+
+Hook:268 | Mixed_7b.branch3x3dbl_3a.conv | Type:Conv2d | FWD:621.81±0.00us | BWD:2751.55±0.00us | In:(256, 384, 10, 10) | Out:(256, 384, 10, 10) | Params:442368
+# RAW_FWD: [621.8119524419308]
+# RAW_BWD: [2751.5506371855736]
+
+Hook:269 | Mixed_7b.branch3x3dbl_3a.bn | Type:BatchNorm2d | FWD:633.42±0.00us | BWD:2168.79±0.00us | In:(256, 384, 10, 10) | Out:(256, 384, 10, 10) | Params:768
+# RAW_FWD: [633.4227509796619]
+# RAW_BWD: [2168.78904029727]
+
+Hook:270 | relu_relu_82 | Type:ReLU | FWD:97.44±0.00us | BWD:0.00±0.00us | In:(256, 384, 10, 10) | Out:(256, 384, 10, 10) | Params:0
+# RAW_FWD: [97.44102135300636]
+# RAW_BWD: [0]
+
+Hook:271 | Mixed_7b.branch3x3dbl_3b.conv | Type:Conv2d | FWD:612.81±0.00us | BWD:2749.76±0.00us | In:(256, 384, 10, 10) | Out:(256, 384, 10, 10) | Params:442368
+# RAW_FWD: [612.8121167421341]
+# RAW_BWD: [2749.76110085845]
+
+Hook:272 | Mixed_7b.branch3x3dbl_3b.bn | Type:BatchNorm2d | FWD:660.20±0.00us | BWD:2142.78±0.00us | In:(256, 384, 10, 10) | Out:(256, 384, 10, 10) | Params:768
+# RAW_FWD: [660.20293161273]
+# RAW_BWD: [2142.7785977721214]
+
+Hook:273 | relu_relu_83 | Type:ReLU | FWD:103.89±0.00us | BWD:0.00±0.00us | In:(256, 384, 10, 10) | Out:(256, 384, 10, 10) | Params:0
+# RAW_FWD: [103.89043018221855]
+# RAW_BWD: [0]
+
+Hook:274 | cat_cat_10 | Type:Concat | FWD:366.88±0.00us | BWD:0.00±0.00us | In:(torch.Size([256, 768, 10, 10]), torch.Size([256, 768, 10, 10])) | Out:(256, 1536, 10, 10) | Params:0
+# RAW_FWD: [366.88102409243584]
+# RAW_BWD: [0]
+
+Hook:275 | avgpool_avg_pool2d_7.avgpool | Type:AvgPool2d | FWD:1701.49±0.00us | BWD:0.00±0.00us | In:(256, 1280, 10, 10) | Out:(256, 1280, 10, 10) | Params:0
+# RAW_FWD: [1701.486762613058]
+# RAW_BWD: [0]
+
+Hook:276 | Mixed_7b.branch_pool.conv | Type:Conv2d | FWD:861.86±0.00us | BWD:2802.88±0.00us | In:(256, 1280, 10, 10) | Out:(256, 192, 10, 10) | Params:245760
+# RAW_FWD: [861.8631400167942]
+# RAW_BWD: [2802.882343530655]
+
+Hook:277 | Mixed_7b.branch_pool.bn | Type:BatchNorm2d | FWD:531.90±0.00us | BWD:1445.39±0.00us | In:(256, 192, 10, 10) | Out:(256, 192, 10, 10) | Params:384
+# RAW_FWD: [531.9020710885525]
+# RAW_BWD: [1445.3856274485588]
+
+Hook:278 | relu_relu_84 | Type:ReLU | FWD:100.38±0.00us | BWD:0.00±0.00us | In:(256, 192, 10, 10) | Out:(256, 192, 10, 10) | Params:0
+# RAW_FWD: [100.38027539849281]
+# RAW_BWD: [0]
+
+Hook:279 | cat_cat_11 | Type:Concat | FWD:796.70±0.00us | BWD:0.00±0.00us | In:(torch.Size([256, 2048, 10, 10]), torch.Size([256, 2048, 10, 10])) | Out:(256, 4096, 10, 10) | Params:0
+# RAW_FWD: [796.7031560838223]
+# RAW_BWD: [0]
+
+Hook:280 | Mixed_7c.branch1x1.conv | Type:Conv2d | FWD:1750.14±0.00us | BWD:6103.35±0.00us | In:(256, 2048, 10, 10) | Out:(256, 320, 10, 10) | Params:655360
+# RAW_FWD: [1750.1367256045341]
+# RAW_BWD: [6103.354040533304]
+
+Hook:281 | Mixed_7c.branch1x1.bn | Type:BatchNorm2d | FWD:589.77±0.00us | BWD:1858.80±0.00us | In:(256, 320, 10, 10) | Out:(256, 320, 10, 10) | Params:640
+# RAW_FWD: [589.7725932300091]
+# RAW_BWD: [1858.7973900139332]
+
+Hook:282 | relu_relu_85 | Type:ReLU | FWD:100.78±0.00us | BWD:0.00±0.00us | In:(256, 320, 10, 10) | Out:(256, 320, 10, 10) | Params:0
+# RAW_FWD: [100.78120976686478]
+# RAW_BWD: [0]
+
+Hook:283 | Mixed_7c.branch3x3_1.conv | Type:Conv2d | FWD:1849.09±0.00us | BWD:5757.24±0.00us | In:(256, 2048, 10, 10) | Out:(256, 384, 10, 10) | Params:786432
+# RAW_FWD: [1849.0883521735668]
+# RAW_BWD: [5757.24383816123]
+
+Hook:284 | Mixed_7c.branch3x3_1.bn | Type:BatchNorm2d | FWD:661.03±0.00us | BWD:2150.38±0.00us | In:(256, 384, 10, 10) | Out:(256, 384, 10, 10) | Params:768
+# RAW_FWD: [661.0327400267124]
+# RAW_BWD: [2150.3791213035583]
+
+Hook:285 | relu_relu_86 | Type:ReLU | FWD:117.41±0.00us | BWD:0.00±0.00us | In:(256, 384, 10, 10) | Out:(256, 384, 10, 10) | Params:0
+# RAW_FWD: [117.40997433662415]
+# RAW_BWD: [0]
+
+Hook:286 | Mixed_7c.branch3x3_2a.conv | Type:Conv2d | FWD:628.49±0.00us | BWD:2754.67±0.00us | In:(256, 384, 10, 10) | Out:(256, 384, 10, 10) | Params:442368
+# RAW_FWD: [628.4918636083603]
+# RAW_BWD: [2754.6719647943974]
+
+Hook:287 | Mixed_7c.branch3x3_2a.bn | Type:BatchNorm2d | FWD:645.87±0.00us | BWD:2150.93±0.00us | In:(256, 384, 10, 10) | Out:(256, 384, 10, 10) | Params:768
+# RAW_FWD: [645.873136818409]
+# RAW_BWD: [2150.929067283869]
+
+Hook:288 | relu_relu_87 | Type:ReLU | FWD:111.08±0.00us | BWD:0.00±0.00us | In:(256, 384, 10, 10) | Out:(256, 384, 10, 10) | Params:0
+# RAW_FWD: [111.07977479696274]
+# RAW_BWD: [0]
+
+Hook:289 | Mixed_7c.branch3x3_2b.conv | Type:Conv2d | FWD:620.22±0.00us | BWD:2767.77±0.00us | In:(256, 384, 10, 10) | Out:(256, 384, 10, 10) | Params:442368
+# RAW_FWD: [620.2231161296368]
+# RAW_BWD: [2767.771016806364]
+
+Hook:290 | Mixed_7c.branch3x3_2b.bn | Type:BatchNorm2d | FWD:651.41±0.00us | BWD:2167.36±0.00us | In:(256, 384, 10, 10) | Out:(256, 384, 10, 10) | Params:768
+# RAW_FWD: [651.4121778309345]
+# RAW_BWD: [2167.3589944839478]
+
+Hook:291 | relu_relu_88 | Type:ReLU | FWD:102.68±0.00us | BWD:0.00±0.00us | In:(256, 384, 10, 10) | Out:(256, 384, 10, 10) | Params:0
+# RAW_FWD: [102.68017649650574]
+# RAW_BWD: [0]
+
+Hook:292 | cat_cat_12 | Type:Concat | FWD:369.53±0.00us | BWD:0.00±0.00us | In:(torch.Size([256, 768, 10, 10]), torch.Size([256, 768, 10, 10])) | Out:(256, 1536, 10, 10) | Params:0
+# RAW_FWD: [369.5311024785042]
+# RAW_BWD: [0]
+
+Hook:293 | Mixed_7c.branch3x3dbl_1.conv | Type:Conv2d | FWD:1928.61±0.00us | BWD:6967.86±0.00us | In:(256, 2048, 10, 10) | Out:(256, 448, 10, 10) | Params:917504
+# RAW_FWD: [1928.607001900673]
+# RAW_BWD: [6967.858411371708]
+
+Hook:294 | Mixed_7c.branch3x3dbl_1.bn | Type:BatchNorm2d | FWD:695.90±0.00us | BWD:2483.62±0.00us | In:(256, 448, 10, 10) | Out:(256, 448, 10, 10) | Params:896
+# RAW_FWD: [695.9028542041779]
+# RAW_BWD: [2483.6198426783085]
+
+Hook:295 | relu_relu_89 | Type:ReLU | FWD:97.78±0.00us | BWD:0.00±0.00us | In:(256, 448, 10, 10) | Out:(256, 448, 10, 10) | Params:0
+# RAW_FWD: [97.7800227701664]
+# RAW_BWD: [0]
+
+Hook:296 | Mixed_7c.branch3x3dbl_2.conv | Type:Conv2d | FWD:1256.29±0.00us | BWD:4941.73±0.00us | In:(256, 448, 10, 10) | Out:(256, 384, 10, 10) | Params:1548288
+# RAW_FWD: [1256.285235285759]
+# RAW_BWD: [4941.729828715324]
+
+Hook:297 | Mixed_7c.branch3x3dbl_2.bn | Type:BatchNorm2d | FWD:635.90±0.00us | BWD:2159.78±0.00us | In:(256, 384, 10, 10) | Out:(256, 384, 10, 10) | Params:768
+# RAW_FWD: [635.9019316732883]
+# RAW_BWD: [2159.7789600491524]
+
+Hook:298 | relu_relu_90 | Type:ReLU | FWD:96.68±0.00us | BWD:0.00±0.00us | In:(256, 384, 10, 10) | Out:(256, 384, 10, 10) | Params:0
+# RAW_FWD: [96.67966514825821]
+# RAW_BWD: [0]
+
+Hook:299 | Mixed_7c.branch3x3dbl_3a.conv | Type:Conv2d | FWD:654.67±0.00us | BWD:2886.55±0.00us | In:(256, 384, 10, 10) | Out:(256, 384, 10, 10) | Params:442368
+# RAW_FWD: [654.6732038259506]
+# RAW_BWD: [2886.5523636341095]
+
+Hook:300 | Mixed_7c.branch3x3dbl_3a.bn | Type:BatchNorm2d | FWD:643.59±0.00us | BWD:2181.99±0.00us | In:(256, 384, 10, 10) | Out:(256, 384, 10, 10) | Params:768
+# RAW_FWD: [643.5932591557503]
+# RAW_BWD: [2181.9891408085823]
+
+Hook:301 | relu_relu_91 | Type:ReLU | FWD:96.13±0.00us | BWD:0.00±0.00us | In:(256, 384, 10, 10) | Out:(256, 384, 10, 10) | Params:0
+# RAW_FWD: [96.12971916794777]
+# RAW_BWD: [0]
+
+Hook:302 | Mixed_7c.branch3x3dbl_3b.conv | Type:Conv2d | FWD:612.77±0.00us | BWD:2878.23±0.00us | In:(256, 384, 10, 10) | Out:(256, 384, 10, 10) | Params:442368
+# RAW_FWD: [612.7730011940002]
+# RAW_BWD: [2878.23099642992]
+
+Hook:303 | Mixed_7c.branch3x3dbl_3b.bn | Type:BatchNorm2d | FWD:633.00±0.00us | BWD:2148.65±0.00us | In:(256, 384, 10, 10) | Out:(256, 384, 10, 10) | Params:768
+# RAW_FWD: [633.0031901597977]
+# RAW_BWD: [2148.6482582986355]
+
+Hook:304 | relu_relu_92 | Type:ReLU | FWD:95.01±0.00us | BWD:0.00±0.00us | In:(256, 384, 10, 10) | Out:(256, 384, 10, 10) | Params:0
+# RAW_FWD: [95.00980377197266]
+# RAW_BWD: [0]
+
+Hook:305 | cat_cat_13 | Type:Concat | FWD:372.86±0.00us | BWD:0.00±0.00us | In:(torch.Size([256, 768, 10, 10]), torch.Size([256, 768, 10, 10])) | Out:(256, 1536, 10, 10) | Params:0
+# RAW_FWD: [372.8610463440418]
+# RAW_BWD: [0]
+
+Hook:306 | avgpool_avg_pool2d_8.avgpool | Type:AvgPool2d | FWD:2578.65±0.00us | BWD:0.00±0.00us | In:(256, 2048, 10, 10) | Out:(256, 2048, 10, 10) | Params:0
+# RAW_FWD: [2578.6501355469227]
+# RAW_BWD: [0]
+
+Hook:307 | Mixed_7c.branch_pool.conv | Type:Conv2d | FWD:1455.45±0.00us | BWD:4427.14±0.00us | In:(256, 2048, 10, 10) | Out:(256, 192, 10, 10) | Params:393216
+# RAW_FWD: [1455.4462395608425]
+# RAW_BWD: [4427.13825032115]
+
+Hook:308 | Mixed_7c.branch_pool.bn | Type:BatchNorm2d | FWD:519.25±0.00us | BWD:1483.92±0.00us | In:(256, 192, 10, 10) | Out:(256, 192, 10, 10) | Params:384
+# RAW_FWD: [519.2519165575504]
+# RAW_BWD: [1483.915839344263]
+
+Hook:309 | relu_relu_93 | Type:ReLU | FWD:111.23±0.00us | BWD:0.00±0.00us | In:(256, 192, 10, 10) | Out:(256, 192, 10, 10) | Params:0
+# RAW_FWD: [111.23018339276314]
+# RAW_BWD: [0]
+
+Hook:310 | cat_cat_14 | Type:Concat | FWD:786.96±0.00us | BWD:0.00±0.00us | In:(torch.Size([256, 2048, 10, 10]), torch.Size([256, 2048, 10, 10])) | Out:(256, 4096, 10, 10) | Params:0
+# RAW_FWD: [786.9629189372063]
+# RAW_BWD: [0]
+
+Hook:311 | avgpool | Type:AdaptiveAvgPool2d | FWD:785.63±0.00us | BWD:0.00±0.00us | In:(256, 2048, 10, 10) | Out:(256, 2048, 1, 1) | Params:0
+# RAW_FWD: [785.6329903006554]
+# RAW_BWD: [0]
+
+Hook:312 | dropout | Type:Dropout | FWD:341.22±0.00us | BWD:0.00±0.00us | In:(256, 2048, 1, 1) | Out:(256, 2048, 1, 1) | Params:0
+# RAW_FWD: [341.2212245166302]
+# RAW_BWD: [0]
+
+Hook:313 | fc | Type:Linear | FWD:152.93±0.00us | BWD:4073.57±0.00us | In:(256, 2048) | Out:(256, 1000) | Params:2049000
+# RAW_FWD: [152.9310829937458]
+# RAW_BWD: [4073.5662914812565]
+
