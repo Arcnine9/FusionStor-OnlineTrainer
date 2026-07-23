@@ -1,0 +1,2061 @@
+# Module Profiling Results (NPU:7)
+# Total modules: 514
+# Format: HookID | ModuleName | Type | FWD(us) | BWD(us) | Input | Output | Params
+====================================================================================================
+
+Hook:1 | conv1 | Type:Conv2d | FWD:2344.10±0.00us | BWD:29734.44±0.00us | In:(128, 3, 224, 224) | Out:(128, 64, 112, 112) | Params:9408
+# RAW_FWD: [2344.100270420313]
+# RAW_BWD: [29734.441079199314]
+
+Hook:2 | bn1 | Type:BatchNorm2d | FWD:1321.77±0.00us | BWD:13544.31±0.00us | In:(128, 64, 112, 112) | Out:(128, 64, 112, 112) | Params:128
+# RAW_FWD: [1321.7749074101448]
+# RAW_BWD: [13544.305227696896]
+
+Hook:3 | relu_fx_relu | Type:ReLU | FWD:723.00±0.00us | BWD:0.00±0.00us | In:(128, 64, 112, 112) | Out:(128, 64, 112, 112) | Params:0
+# RAW_FWD: [723.0029441416264]
+# RAW_BWD: [0]
+
+Hook:4 | maxpool | Type:MaxPool2d | FWD:3406.21±0.00us | BWD:0.00±0.00us | In:(128, 64, 112, 112) | Out:(128, 64, 56, 56) | Params:0
+# RAW_FWD: [3406.2140621244907]
+# RAW_BWD: [0]
+
+Hook:5 | layer1.0.conv1 | Type:Conv2d | FWD:541.48±0.00us | BWD:3855.58±0.00us | In:(128, 64, 56, 56) | Out:(128, 64, 56, 56) | Params:4096
+# RAW_FWD: [541.4821207523346]
+# RAW_BWD: [3855.575807392597]
+
+Hook:6 | layer1.0.bn1 | Type:BatchNorm2d | FWD:529.81±0.00us | BWD:3538.54±0.00us | In:(128, 64, 56, 56) | Out:(128, 64, 56, 56) | Params:128
+# RAW_FWD: [529.8121832311153]
+# RAW_BWD: [3538.543824106455]
+
+Hook:7 | layer1_0_relu_fx_layer1_0_relu | Type:ReLU | FWD:127.34±0.00us | BWD:0.00±0.00us | In:(128, 64, 56, 56) | Out:(128, 64, 56, 56) | Params:0
+# RAW_FWD: [127.33973562717438]
+# RAW_BWD: [0]
+
+Hook:8 | layer1.0.conv2 | Type:Conv2d | FWD:738.05±0.00us | BWD:4626.93±0.00us | In:(128, 64, 56, 56) | Out:(128, 64, 56, 56) | Params:36864
+# RAW_FWD: [738.0531169474125]
+# RAW_BWD: [4626.927897334099]
+
+Hook:9 | layer1.0.bn2 | Type:BatchNorm2d | FWD:462.20±0.00us | BWD:3541.74±0.00us | In:(128, 64, 56, 56) | Out:(128, 64, 56, 56) | Params:128
+# RAW_FWD: [462.20095828175545]
+# RAW_BWD: [3541.735000908375]
+
+Hook:10 | layer1_0_relu_fx_layer1_0_relu_1 | Type:ReLU | FWD:119.78±0.00us | BWD:0.00±0.00us | In:(128, 64, 56, 56) | Out:(128, 64, 56, 56) | Params:0
+# RAW_FWD: [119.78019028902054]
+# RAW_BWD: [0]
+
+Hook:11 | layer1.0.conv3 | Type:Conv2d | FWD:1371.73±0.00us | BWD:13612.65±0.00us | In:(128, 64, 56, 56) | Out:(128, 256, 56, 56) | Params:16384
+# RAW_FWD: [1371.7259280383587]
+# RAW_BWD: [13612.645212560892]
+
+Hook:12 | layer1.0.bn3 | Type:BatchNorm2d | FWD:1397.17±0.00us | BWD:13735.81±0.00us | In:(128, 256, 56, 56) | Out:(128, 256, 56, 56) | Params:512
+# RAW_FWD: [1397.1664011478424]
+# RAW_BWD: [13735.806103795767]
+
+Hook:13 | layer1.0.downsample.0 | Type:Conv2d | FWD:1357.97±0.00us | BWD:13605.37±0.00us | In:(128, 64, 56, 56) | Out:(128, 256, 56, 56) | Params:16384
+# RAW_FWD: [1357.9749502241611]
+# RAW_BWD: [13605.365063995123]
+
+Hook:14 | layer1.0.downsample.1 | Type:BatchNorm2d | FWD:1384.09±0.00us | BWD:13757.64±0.00us | In:(128, 256, 56, 56) | Out:(128, 256, 56, 56) | Params:512
+# RAW_FWD: [1384.0850442647934]
+# RAW_BWD: [13757.635839283466]
+
+Hook:15 | add_add | Type:Add | FWD:1133.64±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 256, 56, 56]), torch.Size([128, 256, 56, 56])) | Out:(128, 256, 56, 56) | Params:0
+# RAW_FWD: [1133.6440220475197]
+# RAW_BWD: [0]
+
+Hook:16 | layer1_0_relu_fx_layer1_0_relu_2 | Type:ReLU | FWD:720.52±0.00us | BWD:0.00±0.00us | In:(128, 256, 56, 56) | Out:(128, 256, 56, 56) | Params:0
+# RAW_FWD: [720.5228321254253]
+# RAW_BWD: [0]
+
+Hook:17 | layer1.1.conv1 | Type:Conv2d | FWD:1404.52±0.00us | BWD:6404.82±0.00us | In:(128, 256, 56, 56) | Out:(128, 64, 56, 56) | Params:16384
+# RAW_FWD: [1404.5159332454205]
+# RAW_BWD: [6404.815707355738]
+
+Hook:18 | layer1.1.bn1 | Type:BatchNorm2d | FWD:480.07±0.00us | BWD:3529.69±0.00us | In:(128, 64, 56, 56) | Out:(128, 64, 56, 56) | Params:128
+# RAW_FWD: [480.07164150476456]
+# RAW_BWD: [3529.6850837767124]
+
+Hook:19 | layer1_1_relu_fx_layer1_1_relu | Type:ReLU | FWD:129.23±0.00us | BWD:0.00±0.00us | In:(128, 64, 56, 56) | Out:(128, 64, 56, 56) | Params:0
+# RAW_FWD: [129.2298547923565]
+# RAW_BWD: [0]
+
+Hook:20 | layer1.1.conv2 | Type:Conv2d | FWD:726.94±0.00us | BWD:4623.92±0.00us | In:(128, 64, 56, 56) | Out:(128, 64, 56, 56) | Params:36864
+# RAW_FWD: [726.9429042935371]
+# RAW_BWD: [4623.918794095516]
+
+Hook:21 | layer1.1.bn2 | Type:BatchNorm2d | FWD:457.97±0.00us | BWD:3537.81±0.00us | In:(128, 64, 56, 56) | Out:(128, 64, 56, 56) | Params:128
+# RAW_FWD: [457.97182247042656]
+# RAW_BWD: [3537.805285304785]
+
+Hook:22 | layer1_1_relu_fx_layer1_1_relu_1 | Type:ReLU | FWD:105.45±0.00us | BWD:0.00±0.00us | In:(128, 64, 56, 56) | Out:(128, 64, 56, 56) | Params:0
+# RAW_FWD: [105.45086115598679]
+# RAW_BWD: [0]
+
+Hook:23 | layer1.1.conv3 | Type:Conv2d | FWD:1366.39±0.00us | BWD:13606.95±0.00us | In:(128, 64, 56, 56) | Out:(128, 256, 56, 56) | Params:16384
+# RAW_FWD: [1366.3857243955135]
+# RAW_BWD: [13606.945052742958]
+
+Hook:24 | layer1.1.bn3 | Type:BatchNorm2d | FWD:1367.84±0.00us | BWD:13784.59±0.00us | In:(128, 256, 56, 56) | Out:(128, 256, 56, 56) | Params:512
+# RAW_FWD: [1367.8362593054771]
+# RAW_BWD: [13784.585986286402]
+
+Hook:25 | add_add_1 | Type:Add | FWD:1119.89±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 256, 56, 56]), torch.Size([128, 256, 56, 56])) | Out:(128, 256, 56, 56) | Params:0
+# RAW_FWD: [1119.885127991438]
+# RAW_BWD: [0]
+
+Hook:26 | layer1_1_relu_fx_layer1_1_relu_2 | Type:ReLU | FWD:706.03±0.00us | BWD:0.00±0.00us | In:(128, 256, 56, 56) | Out:(128, 256, 56, 56) | Params:0
+# RAW_FWD: [706.0328498482704]
+# RAW_BWD: [0]
+
+Hook:27 | layer1.2.conv1 | Type:Conv2d | FWD:1408.34±0.00us | BWD:6408.71±0.00us | In:(128, 256, 56, 56) | Out:(128, 64, 56, 56) | Params:16384
+# RAW_FWD: [1408.3357527852058]
+# RAW_BWD: [6408.706307411194]
+
+Hook:28 | layer1.2.bn1 | Type:BatchNorm2d | FWD:454.15±0.00us | BWD:3521.06±0.00us | In:(128, 64, 56, 56) | Out:(128, 64, 56, 56) | Params:128
+# RAW_FWD: [454.1520029306412]
+# RAW_BWD: [3521.0647620260715]
+
+Hook:29 | layer1_2_relu_fx_layer1_2_relu | Type:ReLU | FWD:110.84±0.00us | BWD:0.00±0.00us | In:(128, 64, 56, 56) | Out:(128, 64, 56, 56) | Params:0
+# RAW_FWD: [110.84089055657387]
+# RAW_BWD: [0]
+
+Hook:30 | layer1.2.conv2 | Type:Conv2d | FWD:722.28±0.00us | BWD:4626.01±0.00us | In:(128, 64, 56, 56) | Out:(128, 64, 56, 56) | Params:36864
+# RAW_FWD: [722.2830317914486]
+# RAW_BWD: [4626.009147614241]
+
+Hook:31 | layer1.2.bn2 | Type:BatchNorm2d | FWD:482.24±0.00us | BWD:3538.99±0.00us | In:(128, 64, 56, 56) | Out:(128, 64, 56, 56) | Params:128
+# RAW_FWD: [482.24208876490593]
+# RAW_BWD: [3538.9941185712814]
+
+Hook:32 | layer1_2_relu_fx_layer1_2_relu_1 | Type:ReLU | FWD:105.81±0.00us | BWD:0.00±0.00us | In:(128, 64, 56, 56) | Out:(128, 64, 56, 56) | Params:0
+# RAW_FWD: [105.81081733107567]
+# RAW_BWD: [0]
+
+Hook:33 | layer1.2.conv3 | Type:Conv2d | FWD:1350.31±0.00us | BWD:13604.84±0.00us | In:(128, 64, 56, 56) | Out:(128, 256, 56, 56) | Params:16384
+# RAW_FWD: [1350.3148220479488]
+# RAW_BWD: [13604.835607111454]
+
+Hook:34 | layer1.2.bn3 | Type:BatchNorm2d | FWD:1370.77±0.00us | BWD:13987.33±0.00us | In:(128, 256, 56, 56) | Out:(128, 256, 56, 56) | Params:512
+# RAW_FWD: [1370.7662001252174]
+# RAW_BWD: [13987.326994538307]
+
+Hook:35 | add_add_2 | Type:Add | FWD:1121.16±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 256, 56, 56]), torch.Size([128, 256, 56, 56])) | Out:(128, 256, 56, 56) | Params:0
+# RAW_FWD: [1121.163833886385]
+# RAW_BWD: [0]
+
+Hook:36 | layer1_2_relu_fx_layer1_2_relu_2 | Type:ReLU | FWD:711.95±0.00us | BWD:0.00±0.00us | In:(128, 256, 56, 56) | Out:(128, 256, 56, 56) | Params:0
+# RAW_FWD: [711.9528017938137]
+# RAW_BWD: [0]
+
+Hook:37 | layer2.0.conv1 | Type:Conv2d | FWD:1708.06±0.00us | BWD:9680.78±0.00us | In:(128, 256, 56, 56) | Out:(128, 128, 56, 56) | Params:32768
+# RAW_FWD: [1708.0572433769703]
+# RAW_BWD: [9680.779185146093]
+
+Hook:38 | layer2.0.bn1 | Type:BatchNorm2d | FWD:797.24±0.00us | BWD:6939.73±0.00us | In:(128, 128, 56, 56) | Out:(128, 128, 56, 56) | Params:256
+# RAW_FWD: [797.2428575158119]
+# RAW_BWD: [6939.728278666735]
+
+Hook:39 | layer2_0_relu_fx_layer2_0_relu | Type:ReLU | FWD:410.99±0.00us | BWD:0.00±0.00us | In:(128, 128, 56, 56) | Out:(128, 128, 56, 56) | Params:0
+# RAW_FWD: [410.99172085523605]
+# RAW_BWD: [0]
+
+Hook:40 | layer2.0.conv2 | Type:Conv2d | FWD:920.52±0.00us | BWD:4883.87±0.00us | In:(128, 128, 56, 56) | Out:(128, 128, 28, 28) | Params:147456
+# RAW_FWD: [920.5243550240993]
+# RAW_BWD: [4883.870016783476]
+
+Hook:41 | layer2.0.bn2 | Type:BatchNorm2d | FWD:495.57±0.00us | BWD:2333.77±0.00us | In:(128, 128, 28, 28) | Out:(128, 128, 28, 28) | Params:256
+# RAW_FWD: [495.57164311408997]
+# RAW_BWD: [2333.770040422678]
+
+Hook:42 | layer2_0_relu_fx_layer2_0_relu_1 | Type:ReLU | FWD:94.68±0.00us | BWD:0.00±0.00us | In:(128, 128, 28, 28) | Out:(128, 128, 28, 28) | Params:0
+# RAW_FWD: [94.68011558055878]
+# RAW_BWD: [0]
+
+Hook:43 | layer2.0.conv3 | Type:Conv2d | FWD:739.04±0.00us | BWD:6926.71±0.00us | In:(128, 128, 28, 28) | Out:(128, 512, 28, 28) | Params:65536
+# RAW_FWD: [739.0431128442287]
+# RAW_BWD: [6926.707923412323]
+
+Hook:44 | layer2.0.bn3 | Type:BatchNorm2d | FWD:1296.60±0.00us | BWD:8665.13±0.00us | In:(128, 512, 28, 28) | Out:(128, 512, 28, 28) | Params:1024
+# RAW_FWD: [1296.6049835085869]
+# RAW_BWD: [8665.13466462493]
+
+Hook:45 | layer2.0.downsample.0 | Type:Conv2d | FWD:1991.74±0.00us | BWD:11977.77±0.00us | In:(128, 256, 56, 56) | Out:(128, 512, 28, 28) | Params:131072
+# RAW_FWD: [1991.738099604845]
+# RAW_BWD: [11977.76896879077]
+
+Hook:46 | layer2.0.downsample.1 | Type:BatchNorm2d | FWD:1294.22±0.00us | BWD:8713.48±0.00us | In:(128, 512, 28, 28) | Out:(128, 512, 28, 28) | Params:1024
+# RAW_FWD: [1294.2152097821236]
+# RAW_BWD: [8713.48474174738]
+
+Hook:47 | add_add_3 | Type:Add | FWD:614.98±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 512, 28, 28]), torch.Size([128, 512, 28, 28])) | Out:(128, 512, 28, 28) | Params:0
+# RAW_FWD: [614.9820983409882]
+# RAW_BWD: [0]
+
+Hook:48 | layer2_0_relu_fx_layer2_0_relu_2 | Type:ReLU | FWD:400.62±0.00us | BWD:0.00±0.00us | In:(128, 512, 28, 28) | Out:(128, 512, 28, 28) | Params:0
+# RAW_FWD: [400.6209783256054]
+# RAW_BWD: [0]
+
+Hook:49 | layer2.1.conv1 | Type:Conv2d | FWD:770.13±0.00us | BWD:3373.99±0.00us | In:(128, 512, 28, 28) | Out:(128, 128, 28, 28) | Params:65536
+# RAW_FWD: [770.13298869133]
+# RAW_BWD: [3373.993095010519]
+
+Hook:50 | layer2.1.bn1 | Type:BatchNorm2d | FWD:501.72±0.00us | BWD:2328.72±0.00us | In:(128, 128, 28, 28) | Out:(128, 128, 28, 28) | Params:256
+# RAW_FWD: [501.7220973968506]
+# RAW_BWD: [2328.7199437618256]
+
+Hook:51 | layer2_1_relu_fx_layer2_1_relu | Type:ReLU | FWD:80.64±0.00us | BWD:0.00±0.00us | In:(128, 128, 28, 28) | Out:(128, 128, 28, 28) | Params:0
+# RAW_FWD: [80.64135909080505]
+# RAW_BWD: [0]
+
+Hook:52 | layer2.1.conv2 | Type:Conv2d | FWD:494.99±0.00us | BWD:2672.38±0.00us | In:(128, 128, 28, 28) | Out:(128, 128, 28, 28) | Params:147456
+# RAW_FWD: [494.99189481139183]
+# RAW_BWD: [2672.380767762661]
+
+Hook:53 | layer2.1.bn2 | Type:BatchNorm2d | FWD:530.00±0.00us | BWD:2340.34±0.00us | In:(128, 128, 28, 28) | Out:(128, 128, 28, 28) | Params:256
+# RAW_FWD: [530.0017073750496]
+# RAW_BWD: [2340.340055525303]
+
+Hook:54 | layer2_1_relu_fx_layer2_1_relu_1 | Type:ReLU | FWD:84.52±0.00us | BWD:0.00±0.00us | In:(128, 128, 28, 28) | Out:(128, 128, 28, 28) | Params:0
+# RAW_FWD: [84.51985195279121]
+# RAW_BWD: [0]
+
+Hook:55 | layer2.1.conv3 | Type:Conv2d | FWD:738.05±0.00us | BWD:6925.65±0.00us | In:(128, 128, 28, 28) | Out:(128, 512, 28, 28) | Params:65536
+# RAW_FWD: [738.0526512861252]
+# RAW_BWD: [6925.648078322411]
+
+Hook:56 | layer2.1.bn3 | Type:BatchNorm2d | FWD:1294.62±0.00us | BWD:8713.80±0.00us | In:(128, 512, 28, 28) | Out:(128, 512, 28, 28) | Params:1024
+# RAW_FWD: [1294.6249917149544]
+# RAW_BWD: [8713.7958034873]
+
+Hook:57 | add_add_4 | Type:Add | FWD:588.18±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 512, 28, 28]), torch.Size([128, 512, 28, 28])) | Out:(128, 512, 28, 28) | Params:0
+# RAW_FWD: [588.1828255951405]
+# RAW_BWD: [0]
+
+Hook:58 | layer2_1_relu_fx_layer2_1_relu_2 | Type:ReLU | FWD:389.73±0.00us | BWD:0.00±0.00us | In:(128, 512, 28, 28) | Out:(128, 512, 28, 28) | Params:0
+# RAW_FWD: [389.7310234606266]
+# RAW_BWD: [0]
+
+Hook:59 | layer2.2.conv1 | Type:Conv2d | FWD:766.66±0.00us | BWD:3373.16±0.00us | In:(128, 512, 28, 28) | Out:(128, 128, 28, 28) | Params:65536
+# RAW_FWD: [766.6628807783127]
+# RAW_BWD: [3373.1628209352493]
+
+Hook:60 | layer2.2.bn1 | Type:BatchNorm2d | FWD:497.78±0.00us | BWD:2343.42±0.00us | In:(128, 128, 28, 28) | Out:(128, 128, 28, 28) | Params:256
+# RAW_FWD: [497.7821372449398]
+# RAW_BWD: [2343.4190079569817]
+
+Hook:61 | layer2_2_relu_fx_layer2_2_relu | Type:ReLU | FWD:84.06±0.00us | BWD:0.00±0.00us | In:(128, 128, 28, 28) | Out:(128, 128, 28, 28) | Params:0
+# RAW_FWD: [84.06070992350578]
+# RAW_BWD: [0]
+
+Hook:62 | layer2.2.conv2 | Type:Conv2d | FWD:495.10±0.00us | BWD:2673.36±0.00us | In:(128, 128, 28, 28) | Out:(128, 128, 28, 28) | Params:147456
+# RAW_FWD: [495.10179087519646]
+# RAW_BWD: [2673.360053449869]
+
+Hook:63 | layer2.2.bn2 | Type:BatchNorm2d | FWD:511.16±0.00us | BWD:2324.98±0.00us | In:(128, 128, 28, 28) | Out:(128, 128, 28, 28) | Params:256
+# RAW_FWD: [511.1619830131531]
+# RAW_BWD: [2324.978820979595]
+
+Hook:64 | layer2_2_relu_fx_layer2_2_relu_1 | Type:ReLU | FWD:85.66±0.00us | BWD:0.00±0.00us | In:(128, 128, 28, 28) | Out:(128, 128, 28, 28) | Params:0
+# RAW_FWD: [85.66118776798248]
+# RAW_BWD: [0]
+
+Hook:65 | layer2.2.conv3 | Type:Conv2d | FWD:754.66±0.00us | BWD:6944.23±0.00us | In:(128, 128, 28, 28) | Out:(128, 512, 28, 28) | Params:65536
+# RAW_FWD: [754.6627894043922]
+# RAW_BWD: [6944.227963685989]
+
+Hook:66 | layer2.2.bn3 | Type:BatchNorm2d | FWD:1323.43±0.00us | BWD:8713.83±0.00us | In:(128, 512, 28, 28) | Out:(128, 512, 28, 28) | Params:1024
+# RAW_FWD: [1323.434989899397]
+# RAW_BWD: [8713.834919035435]
+
+Hook:67 | add_add_5 | Type:Add | FWD:588.50±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 512, 28, 28]), torch.Size([128, 512, 28, 28])) | Out:(128, 512, 28, 28) | Params:0
+# RAW_FWD: [588.5027348995209]
+# RAW_BWD: [0]
+
+Hook:68 | layer2_2_relu_fx_layer2_2_relu_2 | Type:ReLU | FWD:391.46±0.00us | BWD:0.00±0.00us | In:(128, 512, 28, 28) | Out:(128, 512, 28, 28) | Params:0
+# RAW_FWD: [391.4623521268368]
+# RAW_BWD: [0]
+
+Hook:69 | layer2.3.conv1 | Type:Conv2d | FWD:780.39±0.00us | BWD:3375.66±0.00us | In:(128, 512, 28, 28) | Out:(128, 128, 28, 28) | Params:65536
+# RAW_FWD: [780.3929038345814]
+# RAW_BWD: [3375.6629563868046]
+
+Hook:70 | layer2.3.bn1 | Type:BatchNorm2d | FWD:500.18±0.00us | BWD:2307.45±0.00us | In:(128, 128, 28, 28) | Out:(128, 128, 28, 28) | Params:256
+# RAW_FWD: [500.1821555197239]
+# RAW_BWD: [2307.4490018188953]
+
+Hook:71 | layer2_3_relu_fx_layer2_3_relu | Type:ReLU | FWD:101.28±0.00us | BWD:0.00±0.00us | In:(128, 128, 28, 28) | Out:(128, 128, 28, 28) | Params:0
+# RAW_FWD: [101.28086432814598]
+# RAW_BWD: [0]
+
+Hook:72 | layer2.3.conv2 | Type:Conv2d | FWD:485.56±0.00us | BWD:2669.75±0.00us | In:(128, 128, 28, 28) | Out:(128, 128, 28, 28) | Params:147456
+# RAW_FWD: [485.5617880821228]
+# RAW_BWD: [2669.751178473234]
+
+Hook:73 | layer2.3.bn2 | Type:BatchNorm2d | FWD:490.59±0.00us | BWD:2327.71±0.00us | In:(128, 128, 28, 28) | Out:(128, 128, 28, 28) | Params:256
+# RAW_FWD: [490.591861307621]
+# RAW_BWD: [2327.7089931070805]
+
+Hook:74 | layer2_3_relu_fx_layer2_3_relu_1 | Type:ReLU | FWD:98.91±0.00us | BWD:0.00±0.00us | In:(128, 128, 28, 28) | Out:(128, 128, 28, 28) | Params:0
+# RAW_FWD: [98.9111140370369]
+# RAW_BWD: [0]
+
+Hook:75 | layer2.3.conv3 | Type:Conv2d | FWD:785.64±0.00us | BWD:6933.18±0.00us | In:(128, 128, 28, 28) | Out:(128, 512, 28, 28) | Params:65536
+# RAW_FWD: [785.6432348489761]
+# RAW_BWD: [6933.177821338177]
+
+Hook:76 | layer2.3.bn3 | Type:BatchNorm2d | FWD:1319.20±0.00us | BWD:8722.72±0.00us | In:(128, 512, 28, 28) | Out:(128, 512, 28, 28) | Params:1024
+# RAW_FWD: [1319.1960752010345]
+# RAW_BWD: [8722.715079784393]
+
+Hook:77 | add_add_6 | Type:Add | FWD:590.86±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 512, 28, 28]), torch.Size([128, 512, 28, 28])) | Out:(128, 512, 28, 28) | Params:0
+# RAW_FWD: [590.8631719648838]
+# RAW_BWD: [0]
+
+Hook:78 | layer2_3_relu_fx_layer2_3_relu_2 | Type:ReLU | FWD:389.39±0.00us | BWD:0.00±0.00us | In:(128, 512, 28, 28) | Out:(128, 512, 28, 28) | Params:0
+# RAW_FWD: [389.39202204346657]
+# RAW_BWD: [0]
+
+Hook:79 | layer2.4.conv1 | Type:Conv2d | FWD:807.41±0.00us | BWD:3381.93±0.00us | In:(128, 512, 28, 28) | Out:(128, 128, 28, 28) | Params:65536
+# RAW_FWD: [807.412900030613]
+# RAW_BWD: [3381.934016942978]
+
+Hook:80 | layer2.4.bn1 | Type:BatchNorm2d | FWD:486.81±0.00us | BWD:2339.96±0.00us | In:(128, 128, 28, 28) | Out:(128, 128, 28, 28) | Params:256
+# RAW_FWD: [486.8120886385441]
+# RAW_BWD: [2339.959144592285]
+
+Hook:81 | layer2_4_relu_fx_layer2_4_relu | Type:ReLU | FWD:82.13±0.00us | BWD:0.00±0.00us | In:(128, 128, 28, 28) | Out:(128, 128, 28, 28) | Params:0
+# RAW_FWD: [82.13100954890251]
+# RAW_BWD: [0]
+
+Hook:82 | layer2.4.conv2 | Type:Conv2d | FWD:509.16±0.00us | BWD:2657.93±0.00us | In:(128, 128, 28, 28) | Out:(128, 128, 28, 28) | Params:147456
+# RAW_FWD: [509.16289910674095]
+# RAW_BWD: [2657.9308323562145]
+
+Hook:83 | layer2.4.bn2 | Type:BatchNorm2d | FWD:491.91±0.00us | BWD:2325.17±0.00us | In:(128, 128, 28, 28) | Out:(128, 128, 28, 28) | Params:256
+# RAW_FWD: [491.91201105713844]
+# RAW_BWD: [2325.1702077686787]
+
+Hook:84 | layer2_4_relu_fx_layer2_4_relu_1 | Type:ReLU | FWD:84.61±0.00us | BWD:0.00±0.00us | In:(128, 128, 28, 28) | Out:(128, 128, 28, 28) | Params:0
+# RAW_FWD: [84.61019024252892]
+# RAW_BWD: [0]
+
+Hook:85 | layer2.4.conv3 | Type:Conv2d | FWD:733.25±0.00us | BWD:6923.63±0.00us | In:(128, 128, 28, 28) | Out:(128, 512, 28, 28) | Params:65536
+# RAW_FWD: [733.2530803978443]
+# RAW_BWD: [6923.62803965807]
+
+Hook:86 | layer2.4.bn3 | Type:BatchNorm2d | FWD:1305.37±0.00us | BWD:8711.54±0.00us | In:(128, 512, 28, 28) | Out:(128, 512, 28, 28) | Params:1024
+# RAW_FWD: [1305.36500364542]
+# RAW_BWD: [8711.544796824455]
+
+Hook:87 | add_add_7 | Type:Add | FWD:587.66±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 512, 28, 28]), torch.Size([128, 512, 28, 28])) | Out:(128, 512, 28, 28) | Params:0
+# RAW_FWD: [587.6622162759304]
+# RAW_BWD: [0]
+
+Hook:88 | layer2_4_relu_fx_layer2_4_relu_2 | Type:ReLU | FWD:401.83±0.00us | BWD:0.00±0.00us | In:(128, 512, 28, 28) | Out:(128, 512, 28, 28) | Params:0
+# RAW_FWD: [401.8321633338928]
+# RAW_BWD: [0]
+
+Hook:89 | layer2.5.conv1 | Type:Conv2d | FWD:763.63±0.00us | BWD:3362.95±0.00us | In:(128, 512, 28, 28) | Out:(128, 128, 28, 28) | Params:65536
+# RAW_FWD: [763.6332884430885]
+# RAW_BWD: [3362.953197211027]
+
+Hook:90 | layer2.5.bn1 | Type:BatchNorm2d | FWD:487.22±0.00us | BWD:2335.88±0.00us | In:(128, 128, 28, 28) | Out:(128, 128, 28, 28) | Params:256
+# RAW_FWD: [487.2218705713749]
+# RAW_BWD: [2335.8799517154694]
+
+Hook:91 | layer2_5_relu_fx_layer2_5_relu | Type:ReLU | FWD:82.85±0.00us | BWD:0.00±0.00us | In:(128, 128, 28, 28) | Out:(128, 128, 28, 28) | Params:0
+# RAW_FWD: [82.85092189908028]
+# RAW_BWD: [0]
+
+Hook:92 | layer2.5.conv2 | Type:Conv2d | FWD:485.23±0.00us | BWD:2662.09±0.00us | In:(128, 128, 28, 28) | Out:(128, 128, 28, 28) | Params:147456
+# RAW_FWD: [485.2320998907089]
+# RAW_BWD: [2662.091050297022]
+
+Hook:93 | layer2.5.bn2 | Type:BatchNorm2d | FWD:505.42±0.00us | BWD:2330.14±0.00us | In:(128, 128, 28, 28) | Out:(128, 128, 28, 28) | Params:256
+# RAW_FWD: [505.4217763245106]
+# RAW_BWD: [2330.139745026827]
+
+Hook:94 | layer2_5_relu_fx_layer2_5_relu_1 | Type:ReLU | FWD:82.91±0.00us | BWD:0.00±0.00us | In:(128, 128, 28, 28) | Out:(128, 128, 28, 28) | Params:0
+# RAW_FWD: [82.91099220514297]
+# RAW_BWD: [0]
+
+Hook:95 | layer2.5.conv3 | Type:Conv2d | FWD:755.60±0.00us | BWD:6924.60±0.00us | In:(128, 128, 28, 28) | Out:(128, 512, 28, 28) | Params:65536
+# RAW_FWD: [755.6029595434666]
+# RAW_BWD: [6924.598012119532]
+
+Hook:96 | layer2.5.bn3 | Type:BatchNorm2d | FWD:1297.93±0.00us | BWD:8717.06±0.00us | In:(128, 512, 28, 28) | Out:(128, 512, 28, 28) | Params:1024
+# RAW_FWD: [1297.9251332581043]
+# RAW_BWD: [8717.055898159742]
+
+Hook:97 | add_add_8 | Type:Add | FWD:594.69±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 512, 28, 28]), torch.Size([128, 512, 28, 28])) | Out:(128, 512, 28, 28) | Params:0
+# RAW_FWD: [594.691839069128]
+# RAW_BWD: [0]
+
+Hook:98 | layer2_5_relu_fx_layer2_5_relu_2 | Type:ReLU | FWD:394.68±0.00us | BWD:0.00±0.00us | In:(128, 512, 28, 28) | Out:(128, 512, 28, 28) | Params:0
+# RAW_FWD: [394.6823999285698]
+# RAW_BWD: [0]
+
+Hook:99 | layer2.6.conv1 | Type:Conv2d | FWD:788.87±0.00us | BWD:3374.72±0.00us | In:(128, 512, 28, 28) | Out:(128, 128, 28, 28) | Params:65536
+# RAW_FWD: [788.8730615377426]
+# RAW_BWD: [3374.7227862477303]
+
+Hook:100 | layer2.6.bn1 | Type:BatchNorm2d | FWD:499.14±0.00us | BWD:2334.72±0.00us | In:(128, 128, 28, 28) | Out:(128, 128, 28, 28) | Params:256
+# RAW_FWD: [499.1418682038784]
+# RAW_BWD: [2334.719989448786]
+
+Hook:101 | layer2_6_relu_fx_layer2_6_relu | Type:ReLU | FWD:85.70±0.00us | BWD:0.00±0.00us | In:(128, 128, 28, 28) | Out:(128, 128, 28, 28) | Params:0
+# RAW_FWD: [85.70076897740364]
+# RAW_BWD: [0]
+
+Hook:102 | layer2.6.conv2 | Type:Conv2d | FWD:504.32±0.00us | BWD:2659.93±0.00us | In:(128, 128, 28, 28) | Out:(128, 128, 28, 28) | Params:147456
+# RAW_FWD: [504.3218843638897]
+# RAW_BWD: [2659.9308475852013]
+
+Hook:103 | layer2.6.bn2 | Type:BatchNorm2d | FWD:538.41±0.00us | BWD:2325.91±0.00us | In:(128, 128, 28, 28) | Out:(128, 128, 28, 28) | Params:256
+# RAW_FWD: [538.4120158851147]
+# RAW_BWD: [2325.909212231636]
+
+Hook:104 | layer2_6_relu_fx_layer2_6_relu_1 | Type:ReLU | FWD:88.66±0.00us | BWD:0.00±0.00us | In:(128, 128, 28, 28) | Out:(128, 128, 28, 28) | Params:0
+# RAW_FWD: [88.66004645824432]
+# RAW_BWD: [0]
+
+Hook:105 | layer2.6.conv3 | Type:Conv2d | FWD:738.81±0.00us | BWD:6928.05±0.00us | In:(128, 128, 28, 28) | Out:(128, 512, 28, 28) | Params:65536
+# RAW_FWD: [738.8130761682987]
+# RAW_BWD: [6928.048096597195]
+
+Hook:106 | layer2.6.bn3 | Type:BatchNorm2d | FWD:1304.02±0.00us | BWD:8736.96±0.00us | In:(128, 512, 28, 28) | Out:(128, 512, 28, 28) | Params:1024
+# RAW_FWD: [1304.015051573515]
+# RAW_BWD: [8736.964780837297]
+
+Hook:107 | add_add_9 | Type:Add | FWD:603.58±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 512, 28, 28]), torch.Size([128, 512, 28, 28])) | Out:(128, 512, 28, 28) | Params:0
+# RAW_FWD: [603.583175688982]
+# RAW_BWD: [0]
+
+Hook:108 | layer2_6_relu_fx_layer2_6_relu_2 | Type:ReLU | FWD:388.52±0.00us | BWD:0.00±0.00us | In:(128, 512, 28, 28) | Out:(128, 512, 28, 28) | Params:0
+# RAW_FWD: [388.5221667587757]
+# RAW_BWD: [0]
+
+Hook:109 | layer2.7.conv1 | Type:Conv2d | FWD:772.00±0.00us | BWD:3373.55±0.00us | In:(128, 512, 28, 28) | Out:(128, 128, 28, 28) | Params:65536
+# RAW_FWD: [772.0030844211578]
+# RAW_BWD: [3373.553976416588]
+
+Hook:110 | layer2.7.bn1 | Type:BatchNorm2d | FWD:490.62±0.00us | BWD:2321.74±0.00us | In:(128, 128, 28, 28) | Out:(128, 128, 28, 28) | Params:256
+# RAW_FWD: [490.622129291296]
+# RAW_BWD: [2321.738749742508]
+
+Hook:111 | layer2_7_relu_fx_layer2_7_relu | Type:ReLU | FWD:83.62±0.00us | BWD:0.00±0.00us | In:(128, 128, 28, 28) | Out:(128, 128, 28, 28) | Params:0
+# RAW_FWD: [83.62112566828728]
+# RAW_BWD: [0]
+
+Hook:112 | layer2.7.conv2 | Type:Conv2d | FWD:504.12±0.00us | BWD:2660.70±0.00us | In:(128, 128, 28, 28) | Out:(128, 128, 28, 28) | Params:147456
+# RAW_FWD: [504.1221156716347]
+# RAW_BWD: [2660.7010513544083]
+
+Hook:113 | layer2.7.bn2 | Type:BatchNorm2d | FWD:496.95±0.00us | BWD:2332.77±0.00us | In:(128, 128, 28, 28) | Out:(128, 128, 28, 28) | Params:256
+# RAW_FWD: [496.9518631696701]
+# RAW_BWD: [2332.7693343162537]
+
+Hook:114 | layer2_7_relu_fx_layer2_7_relu_1 | Type:ReLU | FWD:90.70±0.00us | BWD:0.00±0.00us | In:(128, 128, 28, 28) | Out:(128, 128, 28, 28) | Params:0
+# RAW_FWD: [90.70103988051414]
+# RAW_BWD: [0]
+
+Hook:115 | layer2.7.conv3 | Type:Conv2d | FWD:736.62±0.00us | BWD:6932.58±0.00us | In:(128, 128, 28, 28) | Out:(128, 512, 28, 28) | Params:65536
+# RAW_FWD: [736.6230711340904]
+# RAW_BWD: [6932.578049600124]
+
+Hook:116 | layer2.7.bn3 | Type:BatchNorm2d | FWD:1298.59±0.00us | BWD:8890.10±0.00us | In:(128, 512, 28, 28) | Out:(128, 512, 28, 28) | Params:1024
+# RAW_FWD: [1298.585906624794]
+# RAW_BWD: [8890.096098184586]
+
+Hook:117 | add_add_10 | Type:Add | FWD:611.35±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 512, 28, 28]), torch.Size([128, 512, 28, 28])) | Out:(128, 512, 28, 28) | Params:0
+# RAW_FWD: [611.351802945137]
+# RAW_BWD: [0]
+
+Hook:118 | layer2_7_relu_fx_layer2_7_relu_2 | Type:ReLU | FWD:392.11±0.00us | BWD:0.00±0.00us | In:(128, 512, 28, 28) | Out:(128, 512, 28, 28) | Params:0
+# RAW_FWD: [392.1119496226311]
+# RAW_BWD: [0]
+
+Hook:119 | layer3.0.conv1 | Type:Conv2d | FWD:994.63±0.00us | BWD:5296.29±0.00us | In:(128, 512, 28, 28) | Out:(128, 256, 28, 28) | Params:131072
+# RAW_FWD: [994.6338832378387]
+# RAW_BWD: [5296.290852129459]
+
+Hook:120 | layer3.0.bn1 | Type:BatchNorm2d | FWD:777.09±0.00us | BWD:4432.52±0.00us | In:(128, 256, 28, 28) | Out:(128, 256, 28, 28) | Params:512
+# RAW_FWD: [777.0927622914314]
+# RAW_BWD: [4432.518035173416]
+
+Hook:121 | layer3_0_relu_fx_layer3_0_relu | Type:ReLU | FWD:120.26±0.00us | BWD:0.00±0.00us | In:(128, 256, 28, 28) | Out:(128, 256, 28, 28) | Params:0
+# RAW_FWD: [120.26121839880943]
+# RAW_BWD: [0]
+
+Hook:122 | layer3.0.conv2 | Type:Conv2d | FWD:709.07±0.00us | BWD:3590.68±0.00us | In:(128, 256, 28, 28) | Out:(128, 256, 14, 14) | Params:589824
+# RAW_FWD: [709.0731523931026]
+# RAW_BWD: [3590.6839184463024]
+
+Hook:123 | layer3.0.bn2 | Type:BatchNorm2d | FWD:445.77±0.00us | BWD:1448.26±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [445.7710310816765]
+# RAW_BWD: [1448.2559636235237]
+
+Hook:124 | layer3_0_relu_fx_layer3_0_relu_1 | Type:ReLU | FWD:89.25±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [89.25003930926323]
+# RAW_BWD: [0]
+
+Hook:125 | layer3.0.conv3 | Type:Conv2d | FWD:593.18±0.00us | BWD:4185.74±0.00us | In:(128, 256, 14, 14) | Out:(128, 1024, 14, 14) | Params:262144
+# RAW_FWD: [593.183096498251]
+# RAW_BWD: [4185.737110674381]
+
+Hook:126 | layer3.0.bn3 | Type:BatchNorm2d | FWD:862.02±0.00us | BWD:4363.57±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:2048
+# RAW_FWD: [862.0233274996281]
+# RAW_BWD: [4363.5680340230465]
+
+Hook:127 | layer3.0.downsample.0 | Type:Conv2d | FWD:1401.45±0.00us | BWD:9952.73±0.00us | In:(128, 512, 28, 28) | Out:(128, 1024, 14, 14) | Params:524288
+# RAW_FWD: [1401.4458283782005]
+# RAW_BWD: [9952.729567885399]
+
+Hook:128 | layer3.0.downsample.1 | Type:BatchNorm2d | FWD:827.90±0.00us | BWD:4347.16±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:2048
+# RAW_FWD: [827.90432497859]
+# RAW_BWD: [4347.158130258322]
+
+Hook:129 | add_add_11 | Type:Add | FWD:346.91±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 1024, 14, 14]), torch.Size([128, 1024, 14, 14])) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [346.91207110881805]
+# RAW_BWD: [0]
+
+Hook:130 | layer3_0_relu_fx_layer3_0_relu_2 | Type:ReLU | FWD:126.61±0.00us | BWD:0.00±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [126.61004438996315]
+# RAW_BWD: [0]
+
+Hook:131 | layer3.1.conv1 | Type:Conv2d | FWD:652.68±0.00us | BWD:2353.67±0.00us | In:(128, 1024, 14, 14) | Out:(128, 256, 14, 14) | Params:262144
+# RAW_FWD: [652.6829674839973]
+# RAW_BWD: [2353.6686785519123]
+
+Hook:132 | layer3.1.bn1 | Type:BatchNorm2d | FWD:460.04±0.00us | BWD:1439.45±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [460.04215255379677]
+# RAW_BWD: [1439.4461177289486]
+
+Hook:133 | layer3_1_relu_fx_layer3_1_relu | Type:ReLU | FWD:99.77±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [99.76979345083237]
+# RAW_BWD: [0]
+
+Hook:134 | layer3.1.conv2 | Type:Conv2d | FWD:550.30±0.00us | BWD:2102.80±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:589824
+# RAW_FWD: [550.3022111952305]
+# RAW_BWD: [2102.7978509664536]
+
+Hook:135 | layer3.1.bn2 | Type:BatchNorm2d | FWD:450.70±0.00us | BWD:1440.80±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [450.70191845297813]
+# RAW_BWD: [1440.7960698008537]
+
+Hook:136 | layer3_1_relu_fx_layer3_1_relu_1 | Type:ReLU | FWD:81.54±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [81.5410166978836]
+# RAW_BWD: [0]
+
+Hook:137 | layer3.1.conv3 | Type:Conv2d | FWD:576.52±0.00us | BWD:4201.04±0.00us | In:(128, 256, 14, 14) | Out:(128, 1024, 14, 14) | Params:262144
+# RAW_FWD: [576.5222012996674]
+# RAW_BWD: [4201.036877930164]
+
+Hook:138 | layer3.1.bn3 | Type:BatchNorm2d | FWD:857.48±0.00us | BWD:4354.98±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:2048
+# RAW_FWD: [857.4840612709522]
+# RAW_BWD: [4354.976583272219]
+
+Hook:139 | add_add_12 | Type:Add | FWD:333.09±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 1024, 14, 14]), torch.Size([128, 1024, 14, 14])) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [333.09077844023705]
+# RAW_BWD: [0]
+
+Hook:140 | layer3_1_relu_fx_layer3_1_relu_2 | Type:ReLU | FWD:120.69±0.00us | BWD:0.00±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [120.69102376699448]
+# RAW_BWD: [0]
+
+Hook:141 | layer3.2.conv1 | Type:Conv2d | FWD:638.52±0.00us | BWD:2356.52±0.00us | In:(128, 1024, 14, 14) | Out:(128, 256, 14, 14) | Params:262144
+# RAW_FWD: [638.5231390595436]
+# RAW_BWD: [2356.5199226140976]
+
+Hook:142 | layer3.2.bn1 | Type:BatchNorm2d | FWD:448.61±0.00us | BWD:1438.52±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [448.6110992729664]
+# RAW_BWD: [1438.516192138195]
+
+Hook:143 | layer3_2_relu_fx_layer3_2_relu | Type:ReLU | FWD:94.29±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [94.29128840565681]
+# RAW_BWD: [0]
+
+Hook:144 | layer3.2.conv2 | Type:Conv2d | FWD:533.86±0.00us | BWD:2101.65±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:589824
+# RAW_FWD: [533.8629707694054]
+# RAW_BWD: [2101.6490645706654]
+
+Hook:145 | layer3.2.bn2 | Type:BatchNorm2d | FWD:450.87±0.00us | BWD:1441.09±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [450.87235048413277]
+# RAW_BWD: [1441.0861767828465]
+
+Hook:146 | layer3_2_relu_fx_layer3_2_relu_1 | Type:ReLU | FWD:102.23±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [102.22988203167915]
+# RAW_BWD: [0]
+
+Hook:147 | layer3.2.conv3 | Type:Conv2d | FWD:588.63±0.00us | BWD:4195.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 1024, 14, 14) | Params:262144
+# RAW_FWD: [588.633120059967]
+# RAW_BWD: [4194.997251033783]
+
+Hook:148 | layer3.2.bn3 | Type:BatchNorm2d | FWD:852.77±0.00us | BWD:4346.92±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:2048
+# RAW_FWD: [852.7743630111217]
+# RAW_BWD: [4346.916917711496]
+
+Hook:149 | add_add_13 | Type:Add | FWD:331.21±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 1024, 14, 14]), torch.Size([128, 1024, 14, 14])) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [331.2118351459503]
+# RAW_BWD: [0]
+
+Hook:150 | layer3_2_relu_fx_layer3_2_relu_2 | Type:ReLU | FWD:119.48±0.00us | BWD:0.00±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [119.48030441999435]
+# RAW_BWD: [0]
+
+Hook:151 | layer3.3.conv1 | Type:Conv2d | FWD:646.39±0.00us | BWD:2357.24±0.00us | In:(128, 1024, 14, 14) | Out:(128, 256, 14, 14) | Params:262144
+# RAW_FWD: [646.3918834924698]
+# RAW_BWD: [2357.2398349642754]
+
+Hook:152 | layer3.3.bn1 | Type:BatchNorm2d | FWD:435.80±0.00us | BWD:1441.45±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [435.8021542429924]
+# RAW_BWD: [1441.4549805223942]
+
+Hook:153 | layer3_3_relu_fx_layer3_3_relu | Type:ReLU | FWD:81.76±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [81.75987750291824]
+# RAW_BWD: [0]
+
+Hook:154 | layer3.3.conv2 | Type:Conv2d | FWD:570.30±0.00us | BWD:2099.57±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:589824
+# RAW_FWD: [570.3032948076725]
+# RAW_BWD: [2099.5689556002617]
+
+Hook:155 | layer3.3.bn2 | Type:BatchNorm2d | FWD:449.68±0.00us | BWD:1447.96±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [449.6821202337742]
+# RAW_BWD: [1447.955146431923]
+
+Hook:156 | layer3_3_relu_fx_layer3_3_relu_1 | Type:ReLU | FWD:85.58±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [85.58109402656555]
+# RAW_BWD: [0]
+
+Hook:157 | layer3.3.conv3 | Type:Conv2d | FWD:579.10±0.00us | BWD:4186.18±0.00us | In:(128, 256, 14, 14) | Out:(128, 1024, 14, 14) | Params:262144
+# RAW_FWD: [579.1019648313522]
+# RAW_BWD: [4186.1766949296]
+
+Hook:158 | layer3.3.bn3 | Type:BatchNorm2d | FWD:829.54±0.00us | BWD:4348.31±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:2048
+# RAW_FWD: [829.542987048626]
+# RAW_BWD: [4348.307382315397]
+
+Hook:159 | add_add_14 | Type:Add | FWD:326.25±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 1024, 14, 14]), torch.Size([128, 1024, 14, 14])) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [326.2520767748356]
+# RAW_BWD: [0]
+
+Hook:160 | layer3_3_relu_fx_layer3_3_relu_2 | Type:ReLU | FWD:124.64±0.00us | BWD:0.00±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [124.6398314833641]
+# RAW_BWD: [0]
+
+Hook:161 | layer3.4.conv1 | Type:Conv2d | FWD:671.75±0.00us | BWD:2349.81±0.00us | In:(128, 1024, 14, 14) | Out:(128, 256, 14, 14) | Params:262144
+# RAW_FWD: [671.7517971992493]
+# RAW_BWD: [2349.8102091252804]
+
+Hook:162 | layer3.4.bn1 | Type:BatchNorm2d | FWD:436.57±0.00us | BWD:1445.54±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [436.5718923509121]
+# RAW_BWD: [1445.5360360443592]
+
+Hook:163 | layer3_4_relu_fx_layer3_4_relu | Type:ReLU | FWD:81.50±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [81.50003850460052]
+# RAW_BWD: [0]
+
+Hook:164 | layer3.4.conv2 | Type:Conv2d | FWD:534.13±0.00us | BWD:2105.72±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:589824
+# RAW_FWD: [534.1330543160439]
+# RAW_BWD: [2105.7180128991604]
+
+Hook:165 | layer3.4.bn2 | Type:BatchNorm2d | FWD:463.06±0.00us | BWD:1432.10±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [463.06196600198746]
+# RAW_BWD: [1432.104967534542]
+
+Hook:166 | layer3_4_relu_fx_layer3_4_relu_1 | Type:ReLU | FWD:83.04±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [83.03998038172722]
+# RAW_BWD: [0]
+
+Hook:167 | layer3.4.conv3 | Type:Conv2d | FWD:596.49±0.00us | BWD:4194.21±0.00us | In:(128, 256, 14, 14) | Out:(128, 1024, 14, 14) | Params:262144
+# RAW_FWD: [596.4920856058598]
+# RAW_BWD: [4194.207023829222]
+
+Hook:168 | layer3.4.bn3 | Type:BatchNorm2d | FWD:827.07±0.00us | BWD:4344.83±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:2048
+# RAW_FWD: [827.0726539194584]
+# RAW_BWD: [4344.827961176634]
+
+Hook:169 | add_add_15 | Type:Add | FWD:333.52±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 1024, 14, 14]), torch.Size([128, 1024, 14, 14])) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [333.5210494697094]
+# RAW_BWD: [0]
+
+Hook:170 | layer3_4_relu_fx_layer3_4_relu_2 | Type:ReLU | FWD:116.31±0.00us | BWD:0.00±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [116.31008237600327]
+# RAW_BWD: [0]
+
+Hook:171 | layer3.5.conv1 | Type:Conv2d | FWD:694.74±0.00us | BWD:2360.06±0.00us | In:(128, 1024, 14, 14) | Out:(128, 256, 14, 14) | Params:262144
+# RAW_FWD: [694.7428919374943]
+# RAW_BWD: [2360.0603453814983]
+
+Hook:172 | layer3.5.bn1 | Type:BatchNorm2d | FWD:443.48±0.00us | BWD:1432.96±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [443.48230585455894]
+# RAW_BWD: [1432.955265045166]
+
+Hook:173 | layer3_5_relu_fx_layer3_5_relu | Type:ReLU | FWD:87.30±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [87.30078116059303]
+# RAW_BWD: [0]
+
+Hook:174 | layer3.5.conv2 | Type:Conv2d | FWD:537.46±0.00us | BWD:2106.83±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:589824
+# RAW_FWD: [537.4620668590069]
+# RAW_BWD: [2106.8276837468147]
+
+Hook:175 | layer3.5.bn2 | Type:BatchNorm2d | FWD:462.99±0.00us | BWD:1431.26±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [462.9921168088913]
+# RAW_BWD: [1431.2556013464928]
+
+Hook:176 | layer3_5_relu_fx_layer3_5_relu_1 | Type:ReLU | FWD:84.32±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [84.3200832605362]
+# RAW_BWD: [0]
+
+Hook:177 | layer3.5.conv3 | Type:Conv2d | FWD:578.56±0.00us | BWD:4188.87±0.00us | In:(128, 256, 14, 14) | Out:(128, 1024, 14, 14) | Params:262144
+# RAW_FWD: [578.5617977380753]
+# RAW_BWD: [4188.866820186377]
+
+Hook:178 | layer3.5.bn3 | Type:BatchNorm2d | FWD:827.29±0.00us | BWD:4345.10±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:2048
+# RAW_FWD: [827.292911708355]
+# RAW_BWD: [4345.09664773941]
+
+Hook:179 | add_add_16 | Type:Add | FWD:337.59±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 1024, 14, 14]), torch.Size([128, 1024, 14, 14])) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [337.59186044335365]
+# RAW_BWD: [0]
+
+Hook:180 | layer3_5_relu_fx_layer3_5_relu_2 | Type:ReLU | FWD:125.93±0.00us | BWD:0.00±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [125.93017891049385]
+# RAW_BWD: [0]
+
+Hook:181 | layer3.6.conv1 | Type:Conv2d | FWD:650.87±0.00us | BWD:2377.69±0.00us | In:(128, 1024, 14, 14) | Out:(128, 256, 14, 14) | Params:262144
+# RAW_FWD: [650.8729420602322]
+# RAW_BWD: [2377.6902817189693]
+
+Hook:182 | layer3.6.bn1 | Type:BatchNorm2d | FWD:442.15±0.00us | BWD:1461.43±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [442.1509802341461]
+# RAW_BWD: [1461.4257961511612]
+
+Hook:183 | layer3_6_relu_fx_layer3_6_relu | Type:ReLU | FWD:79.57±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [79.56987246870995]
+# RAW_BWD: [0]
+
+Hook:184 | layer3.6.conv2 | Type:Conv2d | FWD:542.42±0.00us | BWD:2104.21±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:589824
+# RAW_FWD: [542.4218252301216]
+# RAW_BWD: [2104.2078733444214]
+
+Hook:185 | layer3.6.bn2 | Type:BatchNorm2d | FWD:446.97±0.00us | BWD:1450.28±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [446.9710402190685]
+# RAW_BWD: [1450.2760022878647]
+
+Hook:186 | layer3_6_relu_fx_layer3_6_relu_1 | Type:ReLU | FWD:81.56±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [81.56010881066322]
+# RAW_BWD: [0]
+
+Hook:187 | layer3.6.conv3 | Type:Conv2d | FWD:581.09±0.00us | BWD:4194.59±0.00us | In:(128, 256, 14, 14) | Out:(128, 1024, 14, 14) | Params:262144
+# RAW_FWD: [581.0917355120182]
+# RAW_BWD: [4194.587003439665]
+
+Hook:188 | layer3.6.bn3 | Type:BatchNorm2d | FWD:837.52±0.00us | BWD:4349.15±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:2048
+# RAW_FWD: [837.5239558517933]
+# RAW_BWD: [4349.147900938988]
+
+Hook:189 | add_add_17 | Type:Add | FWD:335.38±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 1024, 14, 14]), torch.Size([128, 1024, 14, 14])) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [335.3809006512165]
+# RAW_BWD: [0]
+
+Hook:190 | layer3_6_relu_fx_layer3_6_relu_2 | Type:ReLU | FWD:114.15±0.00us | BWD:0.00±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [114.15081098675728]
+# RAW_BWD: [0]
+
+Hook:191 | layer3.7.conv1 | Type:Conv2d | FWD:639.98±0.00us | BWD:2368.39±0.00us | In:(128, 1024, 14, 14) | Out:(128, 256, 14, 14) | Params:262144
+# RAW_FWD: [639.9829871952534]
+# RAW_BWD: [2368.390094488859]
+
+Hook:192 | layer3.7.bn1 | Type:BatchNorm2d | FWD:467.34±0.00us | BWD:1448.02±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [467.3418588936329]
+# RAW_BWD: [1448.0152167379856]
+
+Hook:193 | layer3_7_relu_fx_layer3_7_relu | Type:ReLU | FWD:83.90±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [83.90005677938461]
+# RAW_BWD: [0]
+
+Hook:194 | layer3.7.conv2 | Type:Conv2d | FWD:539.81±0.00us | BWD:2114.18±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:589824
+# RAW_FWD: [539.8131906986237]
+# RAW_BWD: [2114.179078489542]
+
+Hook:195 | layer3.7.bn2 | Type:BatchNorm2d | FWD:444.11±0.00us | BWD:1452.70±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [444.1109485924244]
+# RAW_BWD: [1452.696043998003]
+
+Hook:196 | layer3_7_relu_fx_layer3_7_relu_1 | Type:ReLU | FWD:79.71±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [79.71003651618958]
+# RAW_BWD: [0]
+
+Hook:197 | layer3.7.conv3 | Type:Conv2d | FWD:573.68±0.00us | BWD:4186.42±0.00us | In:(128, 256, 14, 14) | Out:(128, 1024, 14, 14) | Params:262144
+# RAW_FWD: [573.6830644309521]
+# RAW_BWD: [4186.416976153851]
+
+Hook:198 | layer3.7.bn3 | Type:BatchNorm2d | FWD:849.82±0.00us | BWD:4355.99±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:2048
+# RAW_FWD: [849.8239330947399]
+# RAW_BWD: [4355.987999588251]
+
+Hook:199 | add_add_18 | Type:Add | FWD:324.56±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 1024, 14, 14]), torch.Size([128, 1024, 14, 14])) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [324.5607949793339]
+# RAW_BWD: [0]
+
+Hook:200 | layer3_7_relu_fx_layer3_7_relu_2 | Type:ReLU | FWD:122.03±0.00us | BWD:0.00±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [122.03119695186615]
+# RAW_BWD: [0]
+
+Hook:201 | layer3.8.conv1 | Type:Conv2d | FWD:677.95±0.00us | BWD:2359.55±0.00us | In:(128, 1024, 14, 14) | Out:(128, 256, 14, 14) | Params:262144
+# RAW_FWD: [677.9530085623264]
+# RAW_BWD: [2359.549980610609]
+
+Hook:202 | layer3.8.bn1 | Type:BatchNorm2d | FWD:459.59±0.00us | BWD:1439.18±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [459.5918580889702]
+# RAW_BWD: [1439.17603418231]
+
+Hook:203 | layer3_8_relu_fx_layer3_8_relu | Type:ReLU | FWD:80.19±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [80.19013330340385]
+# RAW_BWD: [0]
+
+Hook:204 | layer3.8.conv2 | Type:Conv2d | FWD:550.25±0.00us | BWD:2100.61±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:589824
+# RAW_FWD: [550.2523854374886]
+# RAW_BWD: [2100.6078459322453]
+
+Hook:205 | layer3.8.bn2 | Type:BatchNorm2d | FWD:442.06±0.00us | BWD:1454.49±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [442.06203892827034]
+# RAW_BWD: [1454.486045986414]
+
+Hook:206 | layer3_8_relu_fx_layer3_8_relu_1 | Type:ReLU | FWD:96.93±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [96.92972525954247]
+# RAW_BWD: [0]
+
+Hook:207 | layer3.8.conv3 | Type:Conv2d | FWD:580.30±0.00us | BWD:4183.03±0.00us | In:(128, 256, 14, 14) | Out:(128, 1024, 14, 14) | Params:262144
+# RAW_FWD: [580.3019739687443]
+# RAW_BWD: [4183.02696198225]
+
+Hook:208 | layer3.8.bn3 | Type:BatchNorm2d | FWD:868.59±0.00us | BWD:4351.16±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:2048
+# RAW_FWD: [868.5938082635403]
+# RAW_BWD: [4351.157695055008]
+
+Hook:209 | add_add_19 | Type:Add | FWD:335.36±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 1024, 14, 14]), torch.Size([128, 1024, 14, 14])) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [335.3618085384369]
+# RAW_BWD: [0]
+
+Hook:210 | layer3_8_relu_fx_layer3_8_relu_2 | Type:ReLU | FWD:145.11±0.00us | BWD:0.00±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [145.11123299598694]
+# RAW_BWD: [0]
+
+Hook:211 | layer3.9.conv1 | Type:Conv2d | FWD:642.88±0.00us | BWD:2352.57±0.00us | In:(128, 1024, 14, 14) | Out:(128, 256, 14, 14) | Params:262144
+# RAW_FWD: [642.883125692606]
+# RAW_BWD: [2352.5692522525787]
+
+Hook:212 | layer3.9.bn1 | Type:BatchNorm2d | FWD:463.64±0.00us | BWD:1451.83±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [463.640782982111]
+# RAW_BWD: [1451.8257230520248]
+
+Hook:213 | layer3_9_relu_fx_layer3_9_relu | Type:ReLU | FWD:79.56±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [79.5610249042511]
+# RAW_BWD: [0]
+
+Hook:214 | layer3.9.conv2 | Type:Conv2d | FWD:531.92±0.00us | BWD:2105.42±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:589824
+# RAW_FWD: [531.9220945239067]
+# RAW_BWD: [2105.419058352709]
+
+Hook:215 | layer3.9.bn2 | Type:BatchNorm2d | FWD:442.87±0.00us | BWD:1447.97±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [442.8718239068985]
+# RAW_BWD: [1447.9653909802437]
+
+Hook:216 | layer3_9_relu_fx_layer3_9_relu_1 | Type:ReLU | FWD:82.02±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [82.02064782381058]
+# RAW_BWD: [0]
+
+Hook:217 | layer3.9.conv3 | Type:Conv2d | FWD:578.93±0.00us | BWD:4198.54±0.00us | In:(128, 256, 14, 14) | Out:(128, 1024, 14, 14) | Params:262144
+# RAW_FWD: [578.9319984614849]
+# RAW_BWD: [4198.536742478609]
+
+Hook:218 | layer3.9.bn3 | Type:BatchNorm2d | FWD:816.12±0.00us | BWD:4363.09±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:2048
+# RAW_FWD: [816.1240257322788]
+# RAW_BWD: [4363.087937235832]
+
+Hook:219 | add_add_20 | Type:Add | FWD:328.90±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 1024, 14, 14]), torch.Size([128, 1024, 14, 14])) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [328.900758177042]
+# RAW_BWD: [0]
+
+Hook:220 | layer3_9_relu_fx_layer3_9_relu_2 | Type:ReLU | FWD:116.88±0.00us | BWD:0.00±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [116.88098311424255]
+# RAW_BWD: [0]
+
+Hook:221 | layer3.10.conv1 | Type:Conv2d | FWD:654.04±0.00us | BWD:2357.62±0.00us | In:(128, 1024, 14, 14) | Out:(128, 256, 14, 14) | Params:262144
+# RAW_FWD: [654.042698442936]
+# RAW_BWD: [2357.618883252144]
+
+Hook:222 | layer3.10.bn1 | Type:BatchNorm2d | FWD:435.28±0.00us | BWD:1438.88±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [435.28201058506966]
+# RAW_BWD: [1438.8849958777428]
+
+Hook:223 | layer3_10_relu_fx_layer3_10_relu | Type:ReLU | FWD:84.92±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [84.92125198245049]
+# RAW_BWD: [0]
+
+Hook:224 | layer3.10.conv2 | Type:Conv2d | FWD:530.99±0.00us | BWD:2088.26±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:589824
+# RAW_FWD: [530.9921689331532]
+# RAW_BWD: [2088.2589742541313]
+
+Hook:225 | layer3.10.bn2 | Type:BatchNorm2d | FWD:440.36±0.00us | BWD:1440.16±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [440.3619095683098]
+# RAW_BWD: [1440.1553198695183]
+
+Hook:226 | layer3_10_relu_fx_layer3_10_relu_1 | Type:ReLU | FWD:80.13±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [80.13099431991577]
+# RAW_BWD: [0]
+
+Hook:227 | layer3.10.conv3 | Type:Conv2d | FWD:601.45±0.00us | BWD:4189.44±0.00us | In:(128, 256, 14, 14) | Out:(128, 1024, 14, 14) | Params:262144
+# RAW_FWD: [601.4523096382618]
+# RAW_BWD: [4189.437255263329]
+
+Hook:228 | layer3.10.bn3 | Type:BatchNorm2d | FWD:820.37±0.00us | BWD:4350.19±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:2048
+# RAW_FWD: [820.3741163015366]
+# RAW_BWD: [4350.187722593546]
+
+Hook:229 | add_add_21 | Type:Add | FWD:330.34±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 1024, 14, 14]), torch.Size([128, 1024, 14, 14])) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [330.34104853868484]
+# RAW_BWD: [0]
+
+Hook:230 | layer3_10_relu_fx_layer3_10_relu_2 | Type:ReLU | FWD:112.38±0.00us | BWD:0.00±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [112.37990111112595]
+# RAW_BWD: [0]
+
+Hook:231 | layer3.11.conv1 | Type:Conv2d | FWD:671.96±0.00us | BWD:2357.44±0.00us | In:(128, 1024, 14, 14) | Out:(128, 256, 14, 14) | Params:262144
+# RAW_FWD: [671.9627417623997]
+# RAW_BWD: [2357.439137995243]
+
+Hook:232 | layer3.11.bn1 | Type:BatchNorm2d | FWD:440.95±0.00us | BWD:1448.06±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [440.9519024193287]
+# RAW_BWD: [1448.0557292699814]
+
+Hook:233 | layer3_11_relu_fx_layer3_11_relu | Type:ReLU | FWD:80.77±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [80.76988160610199]
+# RAW_BWD: [0]
+
+Hook:234 | layer3.11.conv2 | Type:Conv2d | FWD:535.66±0.00us | BWD:2087.21±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:589824
+# RAW_FWD: [535.6618203222752]
+# RAW_BWD: [2087.2093737125397]
+
+Hook:235 | layer3.11.bn2 | Type:BatchNorm2d | FWD:456.55±0.00us | BWD:1455.61±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [456.55108988285065]
+# RAW_BWD: [1455.6050300598145]
+
+Hook:236 | layer3_11_relu_fx_layer3_11_relu_1 | Type:ReLU | FWD:79.98±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [79.98012006282806]
+# RAW_BWD: [0]
+
+Hook:237 | layer3.11.conv3 | Type:Conv2d | FWD:598.92±0.00us | BWD:4200.39±0.00us | In:(128, 256, 14, 14) | Out:(128, 1024, 14, 14) | Params:262144
+# RAW_FWD: [598.9228375256062]
+# RAW_BWD: [4200.386814773083]
+
+Hook:238 | layer3.11.bn3 | Type:BatchNorm2d | FWD:831.07±0.00us | BWD:4352.14±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:2048
+# RAW_FWD: [831.0726843774319]
+# RAW_BWD: [4352.136980742216]
+
+Hook:239 | add_add_22 | Type:Add | FWD:330.56±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 1024, 14, 14]), torch.Size([128, 1024, 14, 14])) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [330.5608406662941]
+# RAW_BWD: [0]
+
+Hook:240 | layer3_11_relu_fx_layer3_11_relu_2 | Type:ReLU | FWD:121.10±0.00us | BWD:0.00±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [121.10080569982529]
+# RAW_BWD: [0]
+
+Hook:241 | layer3.12.conv1 | Type:Conv2d | FWD:665.55±0.00us | BWD:2366.33±0.00us | In:(128, 1024, 14, 14) | Out:(128, 256, 14, 14) | Params:262144
+# RAW_FWD: [665.5529141426086]
+# RAW_BWD: [2366.3300089538097]
+
+Hook:242 | layer3.12.bn1 | Type:BatchNorm2d | FWD:449.98±0.00us | BWD:1439.71±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [449.98107478022575]
+# RAW_BWD: [1439.7059567272663]
+
+Hook:243 | layer3_12_relu_fx_layer3_12_relu | Type:ReLU | FWD:98.85±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [98.85011240839958]
+# RAW_BWD: [0]
+
+Hook:244 | layer3.12.conv2 | Type:Conv2d | FWD:532.91±0.00us | BWD:2119.26±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:589824
+# RAW_FWD: [532.9130217432976]
+# RAW_BWD: [2119.258977472782]
+
+Hook:245 | layer3.12.bn2 | Type:BatchNorm2d | FWD:460.24±0.00us | BWD:1481.81±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [460.2423869073391]
+# RAW_BWD: [1481.806393712759]
+
+Hook:246 | layer3_12_relu_fx_layer3_12_relu_1 | Type:ReLU | FWD:82.85±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [82.85092189908028]
+# RAW_BWD: [0]
+
+Hook:247 | layer3.12.conv3 | Type:Conv2d | FWD:578.61±0.00us | BWD:4188.57±0.00us | In:(128, 256, 14, 14) | Out:(128, 1024, 14, 14) | Params:262144
+# RAW_FWD: [578.6120891571045]
+# RAW_BWD: [4188.56693431735]
+
+Hook:248 | layer3.12.bn3 | Type:BatchNorm2d | FWD:826.36±0.00us | BWD:4355.15±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:2048
+# RAW_FWD: [826.3629861176014]
+# RAW_BWD: [4355.147015303373]
+
+Hook:249 | add_add_23 | Type:Add | FWD:346.71±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 1024, 14, 14]), torch.Size([128, 1024, 14, 14])) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [346.7109054327011]
+# RAW_BWD: [0]
+
+Hook:250 | layer3_12_relu_fx_layer3_12_relu_2 | Type:ReLU | FWD:117.13±0.00us | BWD:0.00±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [117.13104322552681]
+# RAW_BWD: [0]
+
+Hook:251 | layer3.13.conv1 | Type:Conv2d | FWD:672.07±0.00us | BWD:2368.67±0.00us | In:(128, 1024, 14, 14) | Out:(128, 256, 14, 14) | Params:262144
+# RAW_FWD: [672.0731034874916]
+# RAW_BWD: [2368.669956922531]
+
+Hook:252 | layer3.13.bn1 | Type:BatchNorm2d | FWD:442.87±0.00us | BWD:1446.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [442.8722895681858]
+# RAW_BWD: [1445.9961093962193]
+
+Hook:253 | layer3_13_relu_fx_layer3_13_relu | Type:ReLU | FWD:82.02±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [82.02018216252327]
+# RAW_BWD: [0]
+
+Hook:254 | layer3.13.conv2 | Type:Conv2d | FWD:539.63±0.00us | BWD:2111.09±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:589824
+# RAW_FWD: [539.632048457861]
+# RAW_BWD: [2111.088950186968]
+
+Hook:255 | layer3.13.bn2 | Type:BatchNorm2d | FWD:443.86±0.00us | BWD:1443.31±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [443.86181980371475]
+# RAW_BWD: [1443.3059841394424]
+
+Hook:256 | layer3_13_relu_fx_layer3_13_relu_1 | Type:ReLU | FWD:82.55±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [82.55010470747948]
+# RAW_BWD: [0]
+
+Hook:257 | layer3.13.conv3 | Type:Conv2d | FWD:577.62±0.00us | BWD:4217.33±0.00us | In:(128, 256, 14, 14) | Out:(128, 1024, 14, 14) | Params:262144
+# RAW_FWD: [577.6220932602882]
+# RAW_BWD: [4217.327106744051]
+
+Hook:258 | layer3.13.bn3 | Type:BatchNorm2d | FWD:822.10±0.00us | BWD:4349.23±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:2048
+# RAW_FWD: [822.1031166613102]
+# RAW_BWD: [4349.227994680405]
+
+Hook:259 | add_add_24 | Type:Add | FWD:324.43±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 1024, 14, 14]), torch.Size([128, 1024, 14, 14])) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [324.4313411414623]
+# RAW_BWD: [0]
+
+Hook:260 | layer3_13_relu_fx_layer3_13_relu_2 | Type:ReLU | FWD:118.56±0.00us | BWD:0.00±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [118.56062337756157]
+# RAW_BWD: [0]
+
+Hook:261 | layer3.14.conv1 | Type:Conv2d | FWD:639.20±0.00us | BWD:2366.53±0.00us | In:(128, 1024, 14, 14) | Out:(128, 256, 14, 14) | Params:262144
+# RAW_FWD: [639.2030045390129]
+# RAW_BWD: [2366.52884632349]
+
+Hook:262 | layer3.14.bn1 | Type:BatchNorm2d | FWD:456.85±0.00us | BWD:1437.12±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [456.85190707445145]
+# RAW_BWD: [1437.1159486472607]
+
+Hook:263 | layer3_14_relu_fx_layer3_14_relu | Type:ReLU | FWD:80.54±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [80.53984493017197]
+# RAW_BWD: [0]
+
+Hook:264 | layer3.14.conv2 | Type:Conv2d | FWD:554.10±0.00us | BWD:2114.76±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:589824
+# RAW_FWD: [554.1020072996616]
+# RAW_BWD: [2114.75882679224]
+
+Hook:265 | layer3.14.bn2 | Type:BatchNorm2d | FWD:442.60±0.00us | BWD:1472.54±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [442.6008090376854]
+# RAW_BWD: [1472.5360088050365]
+
+Hook:266 | layer3_14_relu_fx_layer3_14_relu_1 | Type:ReLU | FWD:82.04±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [82.0397399365902]
+# RAW_BWD: [0]
+
+Hook:267 | layer3.14.conv3 | Type:Conv2d | FWD:582.16±0.00us | BWD:4197.76±0.00us | In:(128, 256, 14, 14) | Out:(128, 1024, 14, 14) | Params:262144
+# RAW_FWD: [582.1632221341133]
+# RAW_BWD: [4197.756759822369]
+
+Hook:268 | layer3.14.bn3 | Type:BatchNorm2d | FWD:837.90±0.00us | BWD:4345.51±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:2048
+# RAW_FWD: [837.9039354622364]
+# RAW_BWD: [4345.507360994816]
+
+Hook:269 | add_add_25 | Type:Add | FWD:332.38±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 1024, 14, 14]), torch.Size([128, 1024, 14, 14])) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [332.38204196095467]
+# RAW_BWD: [0]
+
+Hook:270 | layer3_14_relu_fx_layer3_14_relu_2 | Type:ReLU | FWD:139.26±0.00us | BWD:0.00±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [139.2611302435398]
+# RAW_BWD: [0]
+
+Hook:271 | layer3.15.conv1 | Type:Conv2d | FWD:677.73±0.00us | BWD:2365.01±0.00us | In:(128, 1024, 14, 14) | Out:(128, 256, 14, 14) | Params:262144
+# RAW_FWD: [677.7327507734299]
+# RAW_BWD: [2365.0089278817177]
+
+Hook:272 | layer3.15.bn1 | Type:BatchNorm2d | FWD:446.48±0.00us | BWD:1439.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [446.4820958673954]
+# RAW_BWD: [1438.9962889254093]
+
+Hook:273 | layer3_15_relu_fx_layer3_15_relu | Type:ReLU | FWD:81.23±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [81.22995495796204]
+# RAW_BWD: [0]
+
+Hook:274 | layer3.15.conv2 | Type:Conv2d | FWD:537.94±0.00us | BWD:2090.78±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:589824
+# RAW_FWD: [537.9421636462212]
+# RAW_BWD: [2090.777736157179]
+
+Hook:275 | layer3.15.bn2 | Type:BatchNorm2d | FWD:442.46±0.00us | BWD:1440.39±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [442.4620419740677]
+# RAW_BWD: [1440.3858222067356]
+
+Hook:276 | layer3_15_relu_fx_layer3_15_relu_1 | Type:ReLU | FWD:98.92±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [98.92089292407036]
+# RAW_BWD: [0]
+
+Hook:277 | layer3.15.conv3 | Type:Conv2d | FWD:578.50±0.00us | BWD:4189.84±0.00us | In:(128, 256, 14, 14) | Out:(128, 1024, 14, 14) | Params:262144
+# RAW_FWD: [578.5026587545872]
+# RAW_BWD: [4189.837258309126]
+
+Hook:278 | layer3.15.bn3 | Type:BatchNorm2d | FWD:825.03±0.00us | BWD:4353.99±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:2048
+# RAW_FWD: [825.0339888036251]
+# RAW_BWD: [4353.98705303669]
+
+Hook:279 | add_add_26 | Type:Add | FWD:334.28±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 1024, 14, 14]), torch.Size([128, 1024, 14, 14])) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [334.2810086905956]
+# RAW_BWD: [0]
+
+Hook:280 | layer3_15_relu_fx_layer3_15_relu_2 | Type:ReLU | FWD:116.92±0.00us | BWD:0.00±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [116.9196330010891]
+# RAW_BWD: [0]
+
+Hook:281 | layer3.16.conv1 | Type:Conv2d | FWD:643.13±0.00us | BWD:2363.82±0.00us | In:(128, 1024, 14, 14) | Out:(128, 256, 14, 14) | Params:262144
+# RAW_FWD: [643.1331858038902]
+# RAW_BWD: [2363.8191632926464]
+
+Hook:282 | layer3.16.bn1 | Type:BatchNorm2d | FWD:446.96±0.00us | BWD:1436.42±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [446.9617269933224]
+# RAW_BWD: [1436.4160597324371]
+
+Hook:283 | layer3_16_relu_fx_layer3_16_relu | Type:ReLU | FWD:82.27±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [82.26977661252022]
+# RAW_BWD: [0]
+
+Hook:284 | layer3.16.conv2 | Type:Conv2d | FWD:551.16±0.00us | BWD:2097.98±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:589824
+# RAW_FWD: [551.1627532541752]
+# RAW_BWD: [2097.9787223041058]
+
+Hook:285 | layer3.16.bn2 | Type:BatchNorm2d | FWD:443.18±0.00us | BWD:1432.48±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [443.18102300167084]
+# RAW_BWD: [1432.4751682579517]
+
+Hook:286 | layer3_16_relu_fx_layer3_16_relu_1 | Type:ReLU | FWD:82.35±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [82.35126733779907]
+# RAW_BWD: [0]
+
+Hook:287 | layer3.16.conv3 | Type:Conv2d | FWD:582.26±0.00us | BWD:4198.45±0.00us | In:(128, 256, 14, 14) | Out:(128, 1024, 14, 14) | Params:262144
+# RAW_FWD: [582.2619423270226]
+# RAW_BWD: [4198.446869850159]
+
+Hook:288 | layer3.16.bn3 | Type:BatchNorm2d | FWD:828.16±0.00us | BWD:4375.10±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:2048
+# RAW_FWD: [828.1636983156204]
+# RAW_BWD: [4375.097807496786]
+
+Hook:289 | add_add_27 | Type:Add | FWD:340.59±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 1024, 14, 14]), torch.Size([128, 1024, 14, 14])) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [340.5907191336155]
+# RAW_BWD: [0]
+
+Hook:290 | layer3_16_relu_fx_layer3_16_relu_2 | Type:ReLU | FWD:119.51±0.00us | BWD:0.00±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [119.51010674238205]
+# RAW_BWD: [0]
+
+Hook:291 | layer3.17.conv1 | Type:Conv2d | FWD:646.05±0.00us | BWD:2369.40±0.00us | In:(128, 1024, 14, 14) | Out:(128, 256, 14, 14) | Params:262144
+# RAW_FWD: [646.0528820753098]
+# RAW_BWD: [2369.4001138210297]
+
+Hook:292 | layer3.17.bn1 | Type:BatchNorm2d | FWD:509.39±0.00us | BWD:1448.20±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [509.39200446009636]
+# RAW_BWD: [1448.195893317461]
+
+Hook:293 | layer3_17_relu_fx_layer3_17_relu | Type:ReLU | FWD:80.84±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [80.84112778306007]
+# RAW_BWD: [0]
+
+Hook:294 | layer3.17.conv2 | Type:Conv2d | FWD:538.18±0.00us | BWD:2094.07±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:589824
+# RAW_FWD: [538.1819792091846]
+# RAW_BWD: [2094.0685644745827]
+
+Hook:295 | layer3.17.bn2 | Type:BatchNorm2d | FWD:465.17±0.00us | BWD:1439.90±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [465.1718772947788]
+# RAW_BWD: [1439.8959465324879]
+
+Hook:296 | layer3_17_relu_fx_layer3_17_relu_1 | Type:ReLU | FWD:81.52±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [81.52006193995476]
+# RAW_BWD: [0]
+
+Hook:297 | layer3.17.conv3 | Type:Conv2d | FWD:608.32±0.00us | BWD:4195.01±0.00us | In:(128, 256, 14, 14) | Out:(128, 1024, 14, 14) | Params:262144
+# RAW_FWD: [608.3231419324875]
+# RAW_BWD: [4195.006564259529]
+
+Hook:298 | layer3.17.bn3 | Type:BatchNorm2d | FWD:828.85±0.00us | BWD:4356.59±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:2048
+# RAW_FWD: [828.8538083434105]
+# RAW_BWD: [4356.586840003729]
+
+Hook:299 | add_add_28 | Type:Add | FWD:329.51±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 1024, 14, 14]), torch.Size([128, 1024, 14, 14])) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [329.51077446341515]
+# RAW_BWD: [0]
+
+Hook:300 | layer3_17_relu_fx_layer3_17_relu_2 | Type:ReLU | FWD:117.93±0.00us | BWD:0.00±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [117.92965233325958]
+# RAW_BWD: [0]
+
+Hook:301 | layer3.18.conv1 | Type:Conv2d | FWD:656.23±0.00us | BWD:2370.49±0.00us | In:(128, 1024, 14, 14) | Out:(128, 256, 14, 14) | Params:262144
+# RAW_FWD: [656.2327034771442]
+# RAW_BWD: [2370.4892955720425]
+
+Hook:302 | layer3.18.bn1 | Type:BatchNorm2d | FWD:435.28±0.00us | BWD:1436.55±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [435.28201058506966]
+# RAW_BWD: [1436.5450479090214]
+
+Hook:303 | layer3_18_relu_fx_layer3_18_relu | Type:ReLU | FWD:95.11±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [95.11085227131844]
+# RAW_BWD: [0]
+
+Hook:304 | layer3.18.conv2 | Type:Conv2d | FWD:535.22±0.00us | BWD:2102.18±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:589824
+# RAW_FWD: [535.2222360670567]
+# RAW_BWD: [2102.1789871156216]
+
+Hook:305 | layer3.18.bn2 | Type:BatchNorm2d | FWD:462.65±0.00us | BWD:1434.62±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [462.65218406915665]
+# RAW_BWD: [1434.615347534418]
+
+Hook:306 | layer3_18_relu_fx_layer3_18_relu_1 | Type:ReLU | FWD:80.97±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [80.97058162093163]
+# RAW_BWD: [0]
+
+Hook:307 | layer3.18.conv3 | Type:Conv2d | FWD:577.84±0.00us | BWD:4198.99±0.00us | In:(128, 256, 14, 14) | Out:(128, 1024, 14, 14) | Params:262144
+# RAW_FWD: [577.8418853878975]
+# RAW_BWD: [4198.987036943436]
+
+Hook:308 | layer3.18.bn3 | Type:BatchNorm2d | FWD:829.80±0.00us | BWD:4364.81±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:2048
+# RAW_FWD: [829.8037573695183]
+# RAW_BWD: [4364.807158708572]
+
+Hook:309 | add_add_29 | Type:Add | FWD:342.67±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 1024, 14, 14]), torch.Size([128, 1024, 14, 14])) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [342.6717594265938]
+# RAW_BWD: [0]
+
+Hook:310 | layer3_18_relu_fx_layer3_18_relu_2 | Type:ReLU | FWD:124.13±0.00us | BWD:0.00±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [124.12993237376213]
+# RAW_BWD: [0]
+
+Hook:311 | layer3.19.conv1 | Type:Conv2d | FWD:642.29±0.00us | BWD:2361.52±0.00us | In:(128, 1024, 14, 14) | Out:(128, 256, 14, 14) | Params:262144
+# RAW_FWD: [642.2917358577251]
+# RAW_BWD: [2361.518796533346]
+
+Hook:312 | layer3.19.bn1 | Type:BatchNorm2d | FWD:442.92±0.00us | BWD:1447.29±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [442.92211532592773]
+# RAW_BWD: [1447.2859911620617]
+
+Hook:313 | layer3_19_relu_fx_layer3_19_relu | Type:ReLU | FWD:82.05±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [82.05091580748558]
+# RAW_BWD: [0]
+
+Hook:314 | layer3.19.conv2 | Type:Conv2d | FWD:542.15±0.00us | BWD:2096.01±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:589824
+# RAW_FWD: [542.153138667345]
+# RAW_BWD: [2096.008975058794]
+
+Hook:315 | layer3.19.bn2 | Type:BatchNorm2d | FWD:438.20±0.00us | BWD:1429.54±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [438.20077553391457]
+# RAW_BWD: [1429.5359142124653]
+
+Hook:316 | layer3_19_relu_fx_layer3_19_relu_1 | Type:ReLU | FWD:79.97±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [79.9698755145073]
+# RAW_BWD: [0]
+
+Hook:317 | layer3.19.conv3 | Type:Conv2d | FWD:577.56±0.00us | BWD:4202.54±0.00us | In:(128, 256, 14, 14) | Out:(128, 1024, 14, 14) | Params:262144
+# RAW_FWD: [577.5615572929382]
+# RAW_BWD: [4202.53723859787]
+
+Hook:318 | layer3.19.bn3 | Type:BatchNorm2d | FWD:833.84±0.00us | BWD:4362.16±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:2048
+# RAW_FWD: [833.8429033756256]
+# RAW_BWD: [4362.157545983791]
+
+Hook:319 | add_add_30 | Type:Add | FWD:328.56±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 1024, 14, 14]), torch.Size([128, 1024, 14, 14])) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [328.5622224211693]
+# RAW_BWD: [0]
+
+Hook:320 | layer3_19_relu_fx_layer3_19_relu_2 | Type:ReLU | FWD:129.73±0.00us | BWD:0.00±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [129.729975014925]
+# RAW_BWD: [0]
+
+Hook:321 | layer3.20.conv1 | Type:Conv2d | FWD:636.93±0.00us | BWD:2348.68±0.00us | In:(128, 1024, 14, 14) | Out:(128, 256, 14, 14) | Params:262144
+# RAW_FWD: [636.933371424675]
+# RAW_BWD: [2348.6800491809845]
+
+Hook:322 | layer3.20.bn1 | Type:BatchNorm2d | FWD:445.20±0.00us | BWD:1437.68±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [445.2019929885864]
+# RAW_BWD: [1437.6761391758919]
+
+Hook:323 | layer3_20_relu_fx_layer3_20_relu | Type:ReLU | FWD:80.43±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [80.43088018894196]
+# RAW_BWD: [0]
+
+Hook:324 | layer3.20.conv2 | Type:Conv2d | FWD:531.56±0.00us | BWD:2089.24±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:589824
+# RAW_FWD: [531.5621383488178]
+# RAW_BWD: [2089.238725602627]
+
+Hook:325 | layer3.20.bn2 | Type:BatchNorm2d | FWD:450.19±0.00us | BWD:1442.38±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [450.19201934337616]
+# RAW_BWD: [1442.3751272261143]
+
+Hook:326 | layer3_20_relu_fx_layer3_20_relu_1 | Type:ReLU | FWD:83.32±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [83.31984281539917]
+# RAW_BWD: [0]
+
+Hook:327 | layer3.20.conv3 | Type:Conv2d | FWD:576.16±0.00us | BWD:4183.77±0.00us | In:(128, 256, 14, 14) | Out:(128, 1024, 14, 14) | Params:262144
+# RAW_FWD: [576.1622451245785]
+# RAW_BWD: [4183.766897767782]
+
+Hook:328 | layer3.20.bn3 | Type:BatchNorm2d | FWD:847.16±0.00us | BWD:4352.13±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:2048
+# RAW_FWD: [847.1640758216381]
+# RAW_BWD: [4352.12766751647]
+
+Hook:329 | add_add_31 | Type:Add | FWD:334.29±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 1024, 14, 14]), torch.Size([128, 1024, 14, 14])) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [334.292184561491]
+# RAW_BWD: [0]
+
+Hook:330 | layer3_20_relu_fx_layer3_20_relu_2 | Type:ReLU | FWD:122.68±0.00us | BWD:0.00±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [122.68079444766045]
+# RAW_BWD: [0]
+
+Hook:331 | layer3.21.conv1 | Type:Conv2d | FWD:654.01±0.00us | BWD:2356.64±0.00us | In:(128, 1024, 14, 14) | Out:(128, 256, 14, 14) | Params:262144
+# RAW_FWD: [654.0119647979736]
+# RAW_BWD: [2356.6391319036484]
+
+Hook:332 | layer3.21.bn1 | Type:BatchNorm2d | FWD:452.53±0.00us | BWD:1431.59±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [452.53103598952293]
+# RAW_BWD: [1431.5862208604813]
+
+Hook:333 | layer3_21_relu_fx_layer3_21_relu | Type:ReLU | FWD:82.61±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [82.61110633611679]
+# RAW_BWD: [0]
+
+Hook:334 | layer3.21.conv2 | Type:Conv2d | FWD:535.88±0.00us | BWD:2095.82±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:589824
+# RAW_FWD: [535.8820781111717]
+# RAW_BWD: [2095.818053930998]
+
+Hook:335 | layer3.21.bn2 | Type:BatchNorm2d | FWD:447.39±0.00us | BWD:1436.19±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [447.3919980227947]
+# RAW_BWD: [1436.194870620966]
+
+Hook:336 | layer3_21_relu_fx_layer3_21_relu_1 | Type:ReLU | FWD:99.11±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [99.11088272929192]
+# RAW_BWD: [0]
+
+Hook:337 | layer3.21.conv3 | Type:Conv2d | FWD:584.38±0.00us | BWD:4182.87±0.00us | In:(128, 256, 14, 14) | Out:(128, 1024, 14, 14) | Params:262144
+# RAW_FWD: [584.382563829422]
+# RAW_BWD: [4182.866774499416]
+
+Hook:338 | layer3.21.bn3 | Type:BatchNorm2d | FWD:856.20±0.00us | BWD:4349.18±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:2048
+# RAW_FWD: [856.2030270695686]
+# RAW_BWD: [4349.178168922663]
+
+Hook:339 | add_add_32 | Type:Add | FWD:324.96±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 1024, 14, 14]), torch.Size([128, 1024, 14, 14])) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [324.96219500899315]
+# RAW_BWD: [0]
+
+Hook:340 | layer3_21_relu_fx_layer3_21_relu_2 | Type:ReLU | FWD:134.62±0.00us | BWD:0.00±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [134.6212811768055]
+# RAW_BWD: [0]
+
+Hook:341 | layer3.22.conv1 | Type:Conv2d | FWD:674.12±0.00us | BWD:2359.20±0.00us | In:(128, 1024, 14, 14) | Out:(128, 256, 14, 14) | Params:262144
+# RAW_FWD: [674.1220131516457]
+# RAW_BWD: [2359.1993376612663]
+
+Hook:342 | layer3.22.bn1 | Type:BatchNorm2d | FWD:436.63±0.00us | BWD:1439.01±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [436.6310313344002]
+# RAW_BWD: [1439.0060678124428]
+
+Hook:343 | layer3_22_relu_fx_layer3_22_relu | Type:ReLU | FWD:80.00±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [80.00107482075691]
+# RAW_BWD: [0]
+
+Hook:344 | layer3.22.conv2 | Type:Conv2d | FWD:590.51±0.00us | BWD:2088.03±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:589824
+# RAW_FWD: [590.5129946768284]
+# RAW_BWD: [2088.0280062556267]
+
+Hook:345 | layer3.22.bn2 | Type:BatchNorm2d | FWD:448.77±0.00us | BWD:1428.58±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [448.77175241708755]
+# RAW_BWD: [1428.576186299324]
+
+Hook:346 | layer3_22_relu_fx_layer3_22_relu_1 | Type:ReLU | FWD:80.58±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [80.58035746216774]
+# RAW_BWD: [0]
+
+Hook:347 | layer3.22.conv3 | Type:Conv2d | FWD:583.32±0.00us | BWD:4189.01±0.00us | In:(128, 256, 14, 14) | Out:(128, 1024, 14, 14) | Params:262144
+# RAW_FWD: [583.3227187395096]
+# RAW_BWD: [4189.006984233856]
+
+Hook:348 | layer3.22.bn3 | Type:BatchNorm2d | FWD:825.40±0.00us | BWD:4357.68±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:2048
+# RAW_FWD: [825.4037238657475]
+# RAW_BWD: [4357.678350061178]
+
+Hook:349 | add_add_33 | Type:Add | FWD:334.40±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 1024, 14, 14]), torch.Size([128, 1024, 14, 14])) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [334.40208062529564]
+# RAW_BWD: [0]
+
+Hook:350 | layer3_22_relu_fx_layer3_22_relu_2 | Type:ReLU | FWD:117.60±0.00us | BWD:0.00±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [117.60089546442032]
+# RAW_BWD: [0]
+
+Hook:351 | layer3.23.conv1 | Type:Conv2d | FWD:640.43±0.00us | BWD:2364.60±0.00us | In:(128, 1024, 14, 14) | Out:(128, 256, 14, 14) | Params:262144
+# RAW_FWD: [640.4328159987926]
+# RAW_BWD: [2364.5986802875996]
+
+Hook:352 | layer3.23.bn1 | Type:BatchNorm2d | FWD:437.62±0.00us | BWD:1446.31±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [437.62102723121643]
+# RAW_BWD: [1446.3062398135662]
+
+Hook:353 | layer3_23_relu_fx_layer3_23_relu | Type:ReLU | FWD:80.13±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [80.13099431991577]
+# RAW_BWD: [0]
+
+Hook:354 | layer3.23.conv2 | Type:Conv2d | FWD:530.68±0.00us | BWD:2086.24±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:589824
+# RAW_FWD: [530.6820385158062]
+# RAW_BWD: [2086.2380042672157]
+
+Hook:355 | layer3.23.bn2 | Type:BatchNorm2d | FWD:442.46±0.00us | BWD:1441.42±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [442.4620419740677]
+# RAW_BWD: [1441.4158649742603]
+
+Hook:356 | layer3_23_relu_fx_layer3_23_relu_1 | Type:ReLU | FWD:79.46±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [79.46090772747993]
+# RAW_BWD: [0]
+
+Hook:357 | layer3.23.conv3 | Type:Conv2d | FWD:577.01±0.00us | BWD:4182.46±0.00us | In:(128, 256, 14, 14) | Out:(128, 1024, 14, 14) | Params:262144
+# RAW_FWD: [577.0116113126278]
+# RAW_BWD: [4182.4569925665855]
+
+Hook:358 | layer3.23.bn3 | Type:BatchNorm2d | FWD:823.30±0.00us | BWD:4377.31±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:2048
+# RAW_FWD: [823.3040571212769]
+# RAW_BWD: [4377.307835966349]
+
+Hook:359 | add_add_34 | Type:Add | FWD:325.62±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 1024, 14, 14]), torch.Size([128, 1024, 14, 14])) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [325.6206400692463]
+# RAW_BWD: [0]
+
+Hook:360 | layer3_23_relu_fx_layer3_23_relu_2 | Type:ReLU | FWD:116.92±0.00us | BWD:0.00±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [116.9200986623764]
+# RAW_BWD: [0]
+
+Hook:361 | layer3.24.conv1 | Type:Conv2d | FWD:659.97±0.00us | BWD:2357.85±0.00us | In:(128, 1024, 14, 14) | Out:(128, 256, 14, 14) | Params:262144
+# RAW_FWD: [659.9719636142254]
+# RAW_BWD: [2357.8498512506485]
+
+Hook:362 | layer3.24.bn1 | Type:BatchNorm2d | FWD:435.93±0.00us | BWD:1448.01±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [435.93207374215126]
+# RAW_BWD: [1448.0059035122395]
+
+Hook:363 | layer3_24_relu_fx_layer3_24_relu | Type:ReLU | FWD:81.78±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [81.77990093827248]
+# RAW_BWD: [0]
+
+Hook:364 | layer3.24.conv2 | Type:Conv2d | FWD:547.17±0.00us | BWD:2126.09±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:589824
+# RAW_FWD: [547.1729673445225]
+# RAW_BWD: [2126.089297235012]
+
+Hook:365 | layer3.24.bn2 | Type:BatchNorm2d | FWD:450.97±0.00us | BWD:1445.09±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [450.9720019996166]
+# RAW_BWD: [1445.0857415795326]
+
+Hook:366 | layer3_24_relu_fx_layer3_24_relu_1 | Type:ReLU | FWD:81.42±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [81.4199447631836]
+# RAW_BWD: [0]
+
+Hook:367 | layer3.24.conv3 | Type:Conv2d | FWD:574.97±0.00us | BWD:4204.26±0.00us | In:(128, 256, 14, 14) | Out:(128, 1024, 14, 14) | Params:262144
+# RAW_FWD: [574.9720148742199]
+# RAW_BWD: [4204.256925731897]
+
+Hook:368 | layer3.24.bn3 | Type:BatchNorm2d | FWD:821.21±0.00us | BWD:4374.31±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:2048
+# RAW_FWD: [821.2127722799778]
+# RAW_BWD: [4374.308045953512]
+
+Hook:369 | add_add_35 | Type:Add | FWD:336.83±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 1024, 14, 14]), torch.Size([128, 1024, 14, 14])) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [336.83236688375473]
+# RAW_BWD: [0]
+
+Hook:370 | layer3_24_relu_fx_layer3_24_relu_2 | Type:ReLU | FWD:117.18±0.00us | BWD:0.00±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [117.18040332198143]
+# RAW_BWD: [0]
+
+Hook:371 | layer3.25.conv1 | Type:Conv2d | FWD:657.19±0.00us | BWD:2369.93±0.00us | In:(128, 1024, 14, 14) | Out:(128, 256, 14, 14) | Params:262144
+# RAW_FWD: [657.1919657289982]
+# RAW_BWD: [2369.930036365986]
+
+Hook:372 | layer3.25.bn1 | Type:BatchNorm2d | FWD:441.63±0.00us | BWD:1462.61±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [441.6322335600853]
+# RAW_BWD: [1462.6062475144863]
+
+Hook:373 | layer3_25_relu_fx_layer3_25_relu | Type:ReLU | FWD:95.76±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [95.75998410582542]
+# RAW_BWD: [0]
+
+Hook:374 | layer3.25.conv2 | Type:Conv2d | FWD:538.48±0.00us | BWD:2094.17±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:589824
+# RAW_FWD: [538.4832620620728]
+# RAW_BWD: [2094.1682159900665]
+
+Hook:375 | layer3.25.bn2 | Type:BatchNorm2d | FWD:439.69±0.00us | BWD:1439.26±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [439.69135731458664]
+# RAW_BWD: [1439.256127923727]
+
+Hook:376 | layer3_25_relu_fx_layer3_25_relu_1 | Type:ReLU | FWD:80.51±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [80.51004260778427]
+# RAW_BWD: [0]
+
+Hook:377 | layer3.25.conv3 | Type:Conv2d | FWD:583.26±0.00us | BWD:4185.77±0.00us | In:(128, 256, 14, 14) | Out:(128, 1024, 14, 14) | Params:262144
+# RAW_FWD: [583.2626484334469]
+# RAW_BWD: [4185.766912996769]
+
+Hook:378 | layer3.25.bn3 | Type:BatchNorm2d | FWD:836.79±0.00us | BWD:4381.08±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:2048
+# RAW_FWD: [836.7937989532948]
+# RAW_BWD: [4381.077829748392]
+
+Hook:379 | add_add_36 | Type:Add | FWD:344.07±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 1024, 14, 14]), torch.Size([128, 1024, 14, 14])) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [344.07107159495354]
+# RAW_BWD: [0]
+
+Hook:380 | layer3_25_relu_fx_layer3_25_relu_2 | Type:ReLU | FWD:135.05±0.00us | BWD:0.00±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [135.05015522241592]
+# RAW_BWD: [0]
+
+Hook:381 | layer3.26.conv1 | Type:Conv2d | FWD:634.48±0.00us | BWD:2373.43±0.00us | In:(128, 1024, 14, 14) | Out:(128, 256, 14, 14) | Params:262144
+# RAW_FWD: [634.482130408287]
+# RAW_BWD: [2373.429946601391]
+
+Hook:382 | layer3.26.bn1 | Type:BatchNorm2d | FWD:439.41±0.00us | BWD:1448.39±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [439.411960542202]
+# RAW_BWD: [1448.3858831226826]
+
+Hook:383 | layer3_26_relu_fx_layer3_26_relu | Type:ReLU | FWD:81.43±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [81.43018931150436]
+# RAW_BWD: [0]
+
+Hook:384 | layer3.26.conv2 | Type:Conv2d | FWD:535.88±0.00us | BWD:2094.95±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:589824
+# RAW_FWD: [535.8820781111717]
+# RAW_BWD: [2094.948198646307]
+
+Hook:385 | layer3.26.bn2 | Type:BatchNorm2d | FWD:442.85±0.00us | BWD:1440.09±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [442.8522661328316]
+# RAW_BWD: [1440.0859363377094]
+
+Hook:386 | layer3_26_relu_fx_layer3_26_relu_1 | Type:ReLU | FWD:83.07±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [83.06978270411491]
+# RAW_BWD: [0]
+
+Hook:387 | layer3.26.conv3 | Type:Conv2d | FWD:598.88±0.00us | BWD:4182.88±0.00us | In:(128, 256, 14, 14) | Out:(128, 1024, 14, 14) | Params:262144
+# RAW_FWD: [598.8818593323231]
+# RAW_BWD: [4182.877019047737]
+
+Hook:388 | layer3.26.bn3 | Type:BatchNorm2d | FWD:828.89±0.00us | BWD:4340.04±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:2048
+# RAW_FWD: [828.893855214119]
+# RAW_BWD: [4340.037237852812]
+
+Hook:389 | add_add_37 | Type:Add | FWD:340.01±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 1024, 14, 14]), torch.Size([128, 1024, 14, 14])) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [340.01097083091736]
+# RAW_BWD: [0]
+
+Hook:390 | layer3_26_relu_fx_layer3_26_relu_2 | Type:ReLU | FWD:115.14±0.00us | BWD:0.00±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [115.13987556099892]
+# RAW_BWD: [0]
+
+Hook:391 | layer3.27.conv1 | Type:Conv2d | FWD:640.48±0.00us | BWD:2370.06±0.00us | In:(128, 1024, 14, 14) | Out:(128, 256, 14, 14) | Params:262144
+# RAW_FWD: [640.4826417565346]
+# RAW_BWD: [2370.0599558651447]
+
+Hook:392 | layer3.27.bn1 | Type:BatchNorm2d | FWD:452.86±0.00us | BWD:1429.47±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [452.86212116479874]
+# RAW_BWD: [1429.4660650193691]
+
+Hook:393 | layer3_27_relu_fx_layer3_27_relu | Type:ReLU | FWD:81.86±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [81.86092600226402]
+# RAW_BWD: [0]
+
+Hook:394 | layer3.27.conv2 | Type:Conv2d | FWD:549.48±0.00us | BWD:2115.31±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:589824
+# RAW_FWD: [549.4821816682816]
+# RAW_BWD: [2115.3087727725506]
+
+Hook:395 | layer3.27.bn2 | Type:BatchNorm2d | FWD:447.55±0.00us | BWD:1436.46±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [447.5517198443413]
+# RAW_BWD: [1436.4561066031456]
+
+Hook:396 | layer3_27_relu_fx_layer3_27_relu_1 | Type:ReLU | FWD:80.05±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [80.04996925592422]
+# RAW_BWD: [0]
+
+Hook:397 | layer3.27.conv3 | Type:Conv2d | FWD:598.53±0.00us | BWD:4191.46±0.00us | In:(128, 256, 14, 14) | Out:(128, 1024, 14, 14) | Params:262144
+# RAW_FWD: [598.532147705555]
+# RAW_BWD: [4191.456828266382]
+
+Hook:398 | layer3.27.bn3 | Type:BatchNorm2d | FWD:852.13±0.00us | BWD:4367.55±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:2048
+# RAW_FWD: [852.1340787410736]
+# RAW_BWD: [4367.548041045666]
+
+Hook:399 | add_add_38 | Type:Add | FWD:331.14±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 1024, 14, 14]), torch.Size([128, 1024, 14, 14])) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [331.14198595285416]
+# RAW_BWD: [0]
+
+Hook:400 | layer3_27_relu_fx_layer3_27_relu_2 | Type:ReLU | FWD:135.97±0.00us | BWD:0.00±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [135.9698362648487]
+# RAW_BWD: [0]
+
+Hook:401 | layer3.28.conv1 | Type:Conv2d | FWD:639.42±0.00us | BWD:2360.71±0.00us | In:(128, 1024, 14, 14) | Out:(128, 256, 14, 14) | Params:262144
+# RAW_FWD: [639.4223310053349]
+# RAW_BWD: [2360.71040853858]
+
+Hook:402 | layer3.28.bn1 | Type:BatchNorm2d | FWD:456.34±0.00us | BWD:1434.80±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [456.3420079648495]
+# RAW_BWD: [1434.8048716783524]
+
+Hook:403 | layer3_28_relu_fx_layer3_28_relu | Type:ReLU | FWD:80.44±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [80.44019341468811]
+# RAW_BWD: [0]
+
+Hook:404 | layer3.28.conv2 | Type:Conv2d | FWD:537.71±0.00us | BWD:2103.41±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:589824
+# RAW_FWD: [537.7121269702911]
+# RAW_BWD: [2103.4078672528267]
+
+Hook:405 | layer3.28.bn2 | Type:BatchNorm2d | FWD:444.43±0.00us | BWD:1434.11±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [444.4317892193794]
+# RAW_BWD: [1434.1063797473907]
+
+Hook:406 | layer3_28_relu_fx_layer3_28_relu_1 | Type:ReLU | FWD:80.41±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [80.41085675358772]
+# RAW_BWD: [0]
+
+Hook:407 | layer3.28.conv3 | Type:Conv2d | FWD:596.99±0.00us | BWD:4186.96±0.00us | In:(128, 256, 14, 14) | Out:(128, 1024, 14, 14) | Params:262144
+# RAW_FWD: [596.9931371510029]
+# RAW_BWD: [4186.95667758584]
+
+Hook:408 | layer3.28.bn3 | Type:BatchNorm2d | FWD:823.35±0.00us | BWD:4346.61±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:2048
+# RAW_FWD: [823.3529515564442]
+# RAW_BWD: [4346.608184278011]
+
+Hook:409 | add_add_39 | Type:Add | FWD:338.25±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 1024, 14, 14]), torch.Size([128, 1024, 14, 14])) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [338.2507711648941]
+# RAW_BWD: [0]
+
+Hook:410 | layer3_28_relu_fx_layer3_28_relu_2 | Type:ReLU | FWD:119.62±0.00us | BWD:0.00±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [119.62000280618668]
+# RAW_BWD: [0]
+
+Hook:411 | layer3.29.conv1 | Type:Conv2d | FWD:651.09±0.00us | BWD:2362.55±0.00us | In:(128, 1024, 14, 14) | Out:(128, 256, 14, 14) | Params:262144
+# RAW_FWD: [651.0918028652668]
+# RAW_BWD: [2362.549304962158]
+
+Hook:412 | layer3.29.bn1 | Type:BatchNorm2d | FWD:442.94±0.00us | BWD:1435.57±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [442.94213876128197]
+# RAW_BWD: [1435.5657622218132]
+
+Hook:413 | layer3_29_relu_fx_layer3_29_relu | Type:ReLU | FWD:81.74±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [81.74125105142593]
+# RAW_BWD: [0]
+
+Hook:414 | layer3.29.conv2 | Type:Conv2d | FWD:536.81±0.00us | BWD:2098.76±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:589824
+# RAW_FWD: [536.8120037019253]
+# RAW_BWD: [2098.758704960346]
+
+Hook:415 | layer3.29.bn2 | Type:BatchNorm2d | FWD:445.05±0.00us | BWD:1439.62±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [445.0511187314987]
+# RAW_BWD: [1439.6151527762413]
+
+Hook:416 | layer3_29_relu_fx_layer3_29_relu_1 | Type:ReLU | FWD:80.15±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [80.15008643269539]
+# RAW_BWD: [0]
+
+Hook:417 | layer3.29.conv3 | Type:Conv2d | FWD:581.80±0.00us | BWD:4191.02±0.00us | In:(128, 256, 14, 14) | Out:(128, 1024, 14, 14) | Params:262144
+# RAW_FWD: [581.8028002977371]
+# RAW_BWD: [4191.017244011164]
+
+Hook:418 | layer3.29.bn3 | Type:BatchNorm2d | FWD:822.88±0.00us | BWD:4405.88±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:2048
+# RAW_FWD: [822.8830993175507]
+# RAW_BWD: [4405.878018587828]
+
+Hook:419 | add_add_40 | Type:Add | FWD:332.39±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 1024, 14, 14]), torch.Size([128, 1024, 14, 14])) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [332.39182084798813]
+# RAW_BWD: [0]
+
+Hook:420 | layer3_29_relu_fx_layer3_29_relu_2 | Type:ReLU | FWD:119.54±0.00us | BWD:0.00±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [119.53990906476974]
+# RAW_BWD: [0]
+
+Hook:421 | layer3.30.conv1 | Type:Conv2d | FWD:642.89±0.00us | BWD:2367.65±0.00us | In:(128, 1024, 14, 14) | Out:(128, 256, 14, 14) | Params:262144
+# RAW_FWD: [642.8919732570648]
+# RAW_BWD: [2367.650158703327]
+
+Hook:422 | layer3.30.bn1 | Type:BatchNorm2d | FWD:445.95±0.00us | BWD:1442.15±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [445.9517076611519]
+# RAW_BWD: [1442.1460218727589]
+
+Hook:423 | layer3_30_relu_fx_layer3_30_relu | Type:ReLU | FWD:79.59±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [79.59036156535149]
+# RAW_BWD: [0]
+
+Hook:424 | layer3.30.conv2 | Type:Conv2d | FWD:531.50±0.00us | BWD:2100.74±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:589824
+# RAW_FWD: [531.5020680427551]
+# RAW_BWD: [2100.7382310926914]
+
+Hook:425 | layer3.30.bn2 | Type:BatchNorm2d | FWD:456.29±0.00us | BWD:1674.88±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [456.29218220710754]
+# RAW_BWD: [1674.87608268857]
+
+Hook:426 | layer3_30_relu_fx_layer3_30_relu_1 | Type:ReLU | FWD:80.84±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [80.84066212177277]
+# RAW_BWD: [0]
+
+Hook:427 | layer3.30.conv3 | Type:Conv2d | FWD:587.26±0.00us | BWD:4201.28±0.00us | In:(128, 256, 14, 14) | Out:(128, 1024, 14, 14) | Params:262144
+# RAW_FWD: [587.2631445527077]
+# RAW_BWD: [4201.277159154415]
+
+Hook:428 | layer3.30.bn3 | Type:BatchNorm2d | FWD:816.94±0.00us | BWD:4343.39±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:2048
+# RAW_FWD: [816.9426582753658]
+# RAW_BWD: [4343.388136476278]
+
+Hook:429 | add_add_41 | Type:Add | FWD:332.90±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 1024, 14, 14]), torch.Size([128, 1024, 14, 14])) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [332.9021856188774]
+# RAW_BWD: [0]
+
+Hook:430 | layer3_30_relu_fx_layer3_30_relu_2 | Type:ReLU | FWD:116.26±0.00us | BWD:0.00±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [116.25979095697403]
+# RAW_BWD: [0]
+
+Hook:431 | layer3.31.conv1 | Type:Conv2d | FWD:664.80±0.00us | BWD:2369.90±0.00us | In:(128, 1024, 14, 14) | Out:(128, 256, 14, 14) | Params:262144
+# RAW_FWD: [664.8027338087559]
+# RAW_BWD: [2369.900234043598]
+
+Hook:432 | layer3.31.bn1 | Type:BatchNorm2d | FWD:442.22±0.00us | BWD:1433.70±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [442.2222264111042]
+# RAW_BWD: [1433.6961321532726]
+
+Hook:433 | layer3_31_relu_fx_layer3_31_relu | Type:ReLU | FWD:97.45±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [97.45126590132713]
+# RAW_BWD: [0]
+
+Hook:434 | layer3.31.conv2 | Type:Conv2d | FWD:536.10±0.00us | BWD:2099.83±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:589824
+# RAW_FWD: [536.101870238781]
+# RAW_BWD: [2099.8292602598667]
+
+Hook:435 | layer3.31.bn2 | Type:BatchNorm2d | FWD:457.20±0.00us | BWD:1442.36±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [457.20208436250687]
+# RAW_BWD: [1442.3560351133347]
+
+Hook:436 | layer3_31_relu_fx_layer3_31_relu_1 | Type:ReLU | FWD:85.92±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [85.92009544372559]
+# RAW_BWD: [0]
+
+Hook:437 | layer3.31.conv3 | Type:Conv2d | FWD:592.26±0.00us | BWD:4198.88±0.00us | In:(128, 256, 14, 14) | Out:(128, 1024, 14, 14) | Params:262144
+# RAW_FWD: [592.2629497945309]
+# RAW_BWD: [4198.877140879631]
+
+Hook:438 | layer3.31.bn3 | Type:BatchNorm2d | FWD:832.67±0.00us | BWD:4367.85±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:2048
+# RAW_FWD: [832.6731622219086]
+# RAW_BWD: [4367.846995592117]
+
+Hook:439 | add_add_42 | Type:Add | FWD:342.21±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 1024, 14, 14]), torch.Size([128, 1024, 14, 14])) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [342.21215173602104]
+# RAW_BWD: [0]
+
+Hook:440 | layer3_31_relu_fx_layer3_31_relu_2 | Type:ReLU | FWD:111.37±0.00us | BWD:0.00±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [111.37081310153008]
+# RAW_BWD: [0]
+
+Hook:441 | layer3.32.conv1 | Type:Conv2d | FWD:659.79±0.00us | BWD:2357.36±0.00us | In:(128, 1024, 14, 14) | Out:(128, 256, 14, 14) | Params:262144
+# RAW_FWD: [659.7917526960373]
+# RAW_BWD: [2357.358578592539]
+
+Hook:442 | layer3.32.bn1 | Type:BatchNorm2d | FWD:440.33±0.00us | BWD:1432.10±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [440.3321072459221]
+# RAW_BWD: [1432.0961199700832]
+
+Hook:443 | layer3_32_relu_fx_layer3_32_relu | Type:ReLU | FWD:80.08±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [80.08070290088654]
+# RAW_BWD: [0]
+
+Hook:444 | layer3.32.conv2 | Type:Conv2d | FWD:532.43±0.00us | BWD:2097.01±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:589824
+# RAW_FWD: [532.4319936335087]
+# RAW_BWD: [2097.0087498426437]
+
+Hook:445 | layer3.32.bn2 | Type:BatchNorm2d | FWD:490.78±0.00us | BWD:1434.23±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [490.78231677412987]
+# RAW_BWD: [1434.2260546982288]
+
+Hook:446 | layer3_32_relu_fx_layer3_32_relu_1 | Type:ReLU | FWD:82.83±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [82.82996714115143]
+# RAW_BWD: [0]
+
+Hook:447 | layer3.32.conv3 | Type:Conv2d | FWD:575.34±0.00us | BWD:4178.60±0.00us | In:(128, 256, 14, 14) | Out:(128, 1024, 14, 14) | Params:262144
+# RAW_FWD: [575.3426812589169]
+# RAW_BWD: [4178.597126156092]
+
+Hook:448 | layer3.32.bn3 | Type:BatchNorm2d | FWD:842.23±0.00us | BWD:4349.57±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:2048
+# RAW_FWD: [842.2341197729111]
+# RAW_BWD: [4349.567927420139]
+
+Hook:449 | add_add_43 | Type:Add | FWD:336.17±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 1024, 14, 14]), torch.Size([128, 1024, 14, 14])) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [336.17205917835236]
+# RAW_BWD: [0]
+
+Hook:450 | layer3_32_relu_fx_layer3_32_relu_2 | Type:ReLU | FWD:120.31±0.00us | BWD:0.00±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [120.31104415655136]
+# RAW_BWD: [0]
+
+Hook:451 | layer3.33.conv1 | Type:Conv2d | FWD:645.31±0.00us | BWD:2353.70±0.00us | In:(128, 1024, 14, 14) | Out:(128, 256, 14, 14) | Params:262144
+# RAW_FWD: [645.3129462897778]
+# RAW_BWD: [2353.6989465355873]
+
+Hook:452 | layer3.33.bn1 | Type:BatchNorm2d | FWD:446.07±0.00us | BWD:1434.40±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [446.07091695070267]
+# RAW_BWD: [1434.404868632555]
+
+Hook:453 | layer3_33_relu_fx_layer3_33_relu | Type:ReLU | FWD:80.76±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [80.76103404164314]
+# RAW_BWD: [0]
+
+Hook:454 | layer3.33.conv2 | Type:Conv2d | FWD:543.45±0.00us | BWD:2108.59±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:589824
+# RAW_FWD: [543.4518679976463]
+# RAW_BWD: [2108.587883412838]
+
+Hook:455 | layer3.33.bn2 | Type:BatchNorm2d | FWD:444.55±0.00us | BWD:1438.51±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [444.5519298315048]
+# RAW_BWD: [1438.5147951543331]
+
+Hook:456 | layer3_33_relu_fx_layer3_33_relu_1 | Type:ReLU | FWD:79.70±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [79.70025762915611]
+# RAW_BWD: [0]
+
+Hook:457 | layer3.33.conv3 | Type:Conv2d | FWD:591.50±0.00us | BWD:4184.59±0.00us | In:(128, 256, 14, 14) | Out:(128, 1024, 14, 14) | Params:262144
+# RAW_FWD: [591.5029905736446]
+# RAW_BWD: [4184.586927294731]
+
+Hook:458 | layer3.33.bn3 | Type:BatchNorm2d | FWD:870.31±0.00us | BWD:4352.75±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:2048
+# RAW_FWD: [870.3125640749931]
+# RAW_BWD: [4352.747928351164]
+
+Hook:459 | add_add_44 | Type:Add | FWD:324.73±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 1024, 14, 14]), torch.Size([128, 1024, 14, 14])) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [324.7312270104885]
+# RAW_BWD: [0]
+
+Hook:460 | layer3_33_relu_fx_layer3_33_relu_2 | Type:ReLU | FWD:115.94±0.00us | BWD:0.00±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [115.94081297516823]
+# RAW_BWD: [0]
+
+Hook:461 | layer3.34.conv1 | Type:Conv2d | FWD:638.94±0.00us | BWD:2354.60±0.00us | In:(128, 1024, 14, 14) | Out:(128, 256, 14, 14) | Params:262144
+# RAW_FWD: [638.9422342181206]
+# RAW_BWD: [2354.600001126528]
+
+Hook:462 | layer3.34.bn1 | Type:BatchNorm2d | FWD:465.19±0.00us | BWD:1438.75±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [465.19190073013306]
+# RAW_BWD: [1438.746228814125]
+
+Hook:463 | layer3_34_relu_fx_layer3_34_relu | Type:ReLU | FWD:102.81±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [102.8100959956646]
+# RAW_BWD: [0]
+
+Hook:464 | layer3.34.conv2 | Type:Conv2d | FWD:537.02±0.00us | BWD:2091.50±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:589824
+# RAW_FWD: [537.0229482650757]
+# RAW_BWD: [2091.4985798299313]
+
+Hook:465 | layer3.34.bn2 | Type:BatchNorm2d | FWD:463.47±0.00us | BWD:1439.95±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [463.4722135961056]
+# RAW_BWD: [1439.9457722902298]
+
+Hook:466 | layer3_34_relu_fx_layer3_34_relu_1 | Type:ReLU | FWD:96.36±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [96.36068716645241]
+# RAW_BWD: [0]
+
+Hook:467 | layer3.34.conv3 | Type:Conv2d | FWD:607.15±0.00us | BWD:4194.51±0.00us | In:(128, 256, 14, 14) | Out:(128, 1024, 14, 14) | Params:262144
+# RAW_FWD: [607.1520037949085]
+# RAW_BWD: [4194.506909698248]
+
+Hook:468 | layer3.34.bn3 | Type:BatchNorm2d | FWD:836.85±0.00us | BWD:4364.98±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:2048
+# RAW_FWD: [836.8529379367828]
+# RAW_BWD: [4364.97712507844]
+
+Hook:469 | add_add_45 | Type:Add | FWD:346.02±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 1024, 14, 14]), torch.Size([128, 1024, 14, 14])) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [346.02079540491104]
+# RAW_BWD: [0]
+
+Hook:470 | layer3_34_relu_fx_layer3_34_relu_2 | Type:ReLU | FWD:115.59±0.00us | BWD:0.00±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [115.5901700258255]
+# RAW_BWD: [0]
+
+Hook:471 | layer3.35.conv1 | Type:Conv2d | FWD:639.61±0.00us | BWD:2376.15±0.00us | In:(128, 1024, 14, 14) | Out:(128, 256, 14, 14) | Params:262144
+# RAW_FWD: [639.6123208105564]
+# RAW_BWD: [2376.1498741805553]
+
+Hook:472 | layer3.35.bn1 | Type:BatchNorm2d | FWD:444.44±0.00us | BWD:1433.49±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [444.4411024451256]
+# RAW_BWD: [1433.4861189126968]
+
+Hook:473 | layer3_35_relu_fx_layer3_35_relu | Type:ReLU | FWD:78.78±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [78.78057658672333]
+# RAW_BWD: [0]
+
+Hook:474 | layer3.35.conv2 | Type:Conv2d | FWD:540.28±0.00us | BWD:2096.23±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:589824
+# RAW_FWD: [540.2821116149426]
+# RAW_BWD: [2096.2278358638287]
+
+Hook:475 | layer3.35.bn2 | Type:BatchNorm2d | FWD:446.61±0.00us | BWD:1426.57±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:512
+# RAW_FWD: [446.61201536655426]
+# RAW_BWD: [1426.5663921833038]
+
+Hook:476 | layer3_35_relu_fx_layer3_35_relu_1 | Type:ReLU | FWD:80.40±0.00us | BWD:0.00±0.00us | In:(128, 256, 14, 14) | Out:(128, 256, 14, 14) | Params:0
+# RAW_FWD: [80.40014654397964]
+# RAW_BWD: [0]
+
+Hook:477 | layer3.35.conv3 | Type:Conv2d | FWD:578.61±0.00us | BWD:4195.97±0.00us | In:(128, 256, 14, 14) | Out:(128, 1024, 14, 14) | Params:262144
+# RAW_FWD: [578.6116234958172]
+# RAW_BWD: [4195.966757833958]
+
+Hook:478 | layer3.35.bn3 | Type:BatchNorm2d | FWD:831.94±0.00us | BWD:4517.10±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:2048
+# RAW_FWD: [831.94300532341]
+# RAW_BWD: [4517.098423093557]
+
+Hook:479 | add_add_46 | Type:Add | FWD:326.13±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 1024, 14, 14]), torch.Size([128, 1024, 14, 14])) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [326.1319361627102]
+# RAW_BWD: [0]
+
+Hook:480 | layer3_35_relu_fx_layer3_35_relu_2 | Type:ReLU | FWD:117.86±0.00us | BWD:0.00±0.00us | In:(128, 1024, 14, 14) | Out:(128, 1024, 14, 14) | Params:0
+# RAW_FWD: [117.85980314016342]
+# RAW_BWD: [0]
+
+Hook:481 | layer4.0.conv1 | Type:Conv2d | FWD:919.54±0.00us | BWD:3926.04±0.00us | In:(128, 1024, 14, 14) | Out:(128, 512, 14, 14) | Params:524288
+# RAW_FWD: [919.543206691742]
+# RAW_BWD: [3926.035948097706]
+
+Hook:482 | layer4.0.bn1 | Type:BatchNorm2d | FWD:585.80±0.00us | BWD:2304.81±0.00us | In:(128, 512, 14, 14) | Out:(128, 512, 14, 14) | Params:1024
+# RAW_FWD: [585.801899433136]
+# RAW_BWD: [2304.8100993037224]
+
+Hook:483 | layer4_0_relu_fx_layer4_0_relu | Type:ReLU | FWD:95.33±0.00us | BWD:0.00±0.00us | In:(128, 512, 14, 14) | Out:(128, 512, 14, 14) | Params:0
+# RAW_FWD: [95.33064439892769]
+# RAW_BWD: [0]
+
+Hook:484 | layer4.0.conv2 | Type:Conv2d | FWD:867.82±0.00us | BWD:3595.82±0.00us | In:(128, 512, 14, 14) | Out:(128, 512, 7, 7) | Params:2359296
+# RAW_FWD: [867.823138833046]
+# RAW_BWD: [3595.8150401711464]
+
+Hook:485 | layer4.0.bn2 | Type:BatchNorm2d | FWD:439.27±0.00us | BWD:1002.41±0.00us | In:(128, 512, 7, 7) | Out:(128, 512, 7, 7) | Params:1024
+# RAW_FWD: [439.27179649472237]
+# RAW_BWD: [1002.4136863648891]
+
+Hook:486 | layer4_0_relu_fx_layer4_0_relu_1 | Type:ReLU | FWD:87.74±0.00us | BWD:0.00±0.00us | In:(128, 512, 7, 7) | Out:(128, 512, 7, 7) | Params:0
+# RAW_FWD: [87.74083107709885]
+# RAW_BWD: [0]
+
+Hook:487 | layer4.0.conv3 | Type:Conv2d | FWD:561.31±0.00us | BWD:2877.83±0.00us | In:(128, 512, 7, 7) | Out:(128, 2048, 7, 7) | Params:1048576
+# RAW_FWD: [561.3132379949093]
+# RAW_BWD: [2877.8319247066975]
+
+Hook:488 | layer4.0.bn3 | Type:BatchNorm2d | FWD:805.32±0.00us | BWD:2952.07±0.00us | In:(128, 2048, 7, 7) | Out:(128, 2048, 7, 7) | Params:4096
+# RAW_FWD: [805.3239434957504]
+# RAW_BWD: [2952.0723037421703]
+
+Hook:489 | layer4.0.downsample.0 | Type:Conv2d | FWD:1430.45±0.00us | BWD:6746.22±0.00us | In:(128, 1024, 14, 14) | Out:(128, 2048, 7, 7) | Params:2097152
+# RAW_FWD: [1430.4458163678646]
+# RAW_BWD: [6746.217142790556]
+
+Hook:490 | layer4.0.downsample.1 | Type:BatchNorm2d | FWD:810.15±0.00us | BWD:3098.96±0.00us | In:(128, 2048, 7, 7) | Out:(128, 2048, 7, 7) | Params:4096
+# RAW_FWD: [810.1528510451317]
+# RAW_BWD: [3098.9632941782475]
+
+Hook:491 | add_add_47 | Type:Add | FWD:100.19±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 2048, 7, 7]), torch.Size([128, 2048, 7, 7])) | Out:(128, 2048, 7, 7) | Params:0
+# RAW_FWD: [100.18981993198395]
+# RAW_BWD: [0]
+
+Hook:492 | layer4_0_relu_fx_layer4_0_relu_2 | Type:ReLU | FWD:94.01±0.00us | BWD:0.00±0.00us | In:(128, 2048, 7, 7) | Out:(128, 2048, 7, 7) | Params:0
+# RAW_FWD: [94.01002898812294]
+# RAW_BWD: [0]
+
+Hook:493 | layer4.1.conv1 | Type:Conv2d | FWD:610.57±0.00us | BWD:2045.82±0.00us | In:(128, 2048, 7, 7) | Out:(128, 512, 7, 7) | Params:1048576
+# RAW_FWD: [610.5732172727585]
+# RAW_BWD: [2045.8176732063293]
+
+Hook:494 | layer4.1.bn1 | Type:BatchNorm2d | FWD:437.15±0.00us | BWD:1022.24±0.00us | In:(128, 512, 7, 7) | Out:(128, 512, 7, 7) | Params:1024
+# RAW_FWD: [437.15210631489754]
+# RAW_BWD: [1022.2350247204304]
+
+Hook:495 | layer4_1_relu_fx_layer4_1_relu | Type:ReLU | FWD:80.48±0.00us | BWD:0.00±0.00us | In:(128, 512, 7, 7) | Out:(128, 512, 7, 7) | Params:0
+# RAW_FWD: [80.48024028539658]
+# RAW_BWD: [0]
+
+Hook:496 | layer4.1.conv2 | Type:Conv2d | FWD:818.68±0.00us | BWD:2617.03±0.00us | In:(128, 512, 7, 7) | Out:(128, 512, 7, 7) | Params:2359296
+# RAW_FWD: [818.6842314898968]
+# RAW_BWD: [2617.030870169401]
+
+Hook:497 | layer4.1.bn2 | Type:BatchNorm2d | FWD:447.29±0.00us | BWD:1023.94±0.00us | In:(128, 512, 7, 7) | Out:(128, 512, 7, 7) | Params:1024
+# RAW_FWD: [447.29094952344894]
+# RAW_BWD: [1023.9449329674244]
+
+Hook:498 | layer4_1_relu_fx_layer4_1_relu_1 | Type:ReLU | FWD:80.68±0.00us | BWD:0.00±0.00us | In:(128, 512, 7, 7) | Out:(128, 512, 7, 7) | Params:0
+# RAW_FWD: [80.6800089776516]
+# RAW_BWD: [0]
+
+Hook:499 | layer4.1.conv3 | Type:Conv2d | FWD:557.83±0.00us | BWD:2875.56±0.00us | In:(128, 512, 7, 7) | Out:(128, 2048, 7, 7) | Params:1048576
+# RAW_FWD: [557.8328855335712]
+# RAW_BWD: [2875.5622915923595]
+
+Hook:500 | layer4.1.bn3 | Type:BatchNorm2d | FWD:807.40±0.00us | BWD:3131.37±0.00us | In:(128, 2048, 7, 7) | Out:(128, 2048, 7, 7) | Params:4096
+# RAW_FWD: [807.4031211435795]
+# RAW_BWD: [3131.372854113579]
+
+Hook:501 | add_add_48 | Type:Add | FWD:86.62±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 2048, 7, 7]), torch.Size([128, 2048, 7, 7])) | Out:(128, 2048, 7, 7) | Params:0
+# RAW_FWD: [86.62091568112373]
+# RAW_BWD: [0]
+
+Hook:502 | layer4_1_relu_fx_layer4_1_relu_2 | Type:ReLU | FWD:81.81±0.00us | BWD:0.00±0.00us | In:(128, 2048, 7, 7) | Out:(128, 2048, 7, 7) | Params:0
+# RAW_FWD: [81.81016892194748]
+# RAW_BWD: [0]
+
+Hook:503 | layer4.2.conv1 | Type:Conv2d | FWD:609.53±0.00us | BWD:2067.17±0.00us | In:(128, 2048, 7, 7) | Out:(128, 512, 7, 7) | Params:1048576
+# RAW_FWD: [609.532929956913]
+# RAW_BWD: [2067.167777568102]
+
+Hook:504 | layer4.2.bn1 | Type:BatchNorm2d | FWD:432.21±0.00us | BWD:1011.44±0.00us | In:(128, 512, 7, 7) | Out:(128, 512, 7, 7) | Params:1024
+# RAW_FWD: [432.21190571784973]
+# RAW_BWD: [1011.4442557096481]
+
+Hook:505 | layer4_2_relu_fx_layer4_2_relu | Type:ReLU | FWD:92.34±0.00us | BWD:0.00±0.00us | In:(128, 512, 7, 7) | Out:(128, 512, 7, 7) | Params:0
+# RAW_FWD: [92.33970195055008]
+# RAW_BWD: [0]
+
+Hook:506 | layer4.2.conv2 | Type:Conv2d | FWD:816.11±0.00us | BWD:2710.22±0.00us | In:(128, 512, 7, 7) | Out:(128, 512, 7, 7) | Params:2359296
+# RAW_FWD: [816.1128498613834]
+# RAW_BWD: [2710.220869630575]
+
+Hook:507 | layer4.2.bn2 | Type:BatchNorm2d | FWD:455.14±0.00us | BWD:1004.77±0.00us | In:(128, 512, 7, 7) | Out:(128, 512, 7, 7) | Params:1024
+# RAW_FWD: [455.1419988274574]
+# RAW_BWD: [1004.7741234302521]
+
+Hook:508 | layer4_2_relu_fx_layer4_2_relu_1 | Type:ReLU | FWD:80.48±0.00us | BWD:0.00±0.00us | In:(128, 512, 7, 7) | Out:(128, 512, 7, 7) | Params:0
+# RAW_FWD: [80.48024028539658]
+# RAW_BWD: [0]
+
+Hook:509 | layer4.2.conv3 | Type:Conv2d | FWD:543.56±0.00us | BWD:2975.03±0.00us | In:(128, 512, 7, 7) | Out:(128, 2048, 7, 7) | Params:1048576
+# RAW_FWD: [543.5631610453129]
+# RAW_BWD: [2975.0321991741657]
+
+Hook:510 | layer4.2.bn3 | Type:BatchNorm2d | FWD:811.83±0.00us | BWD:3038.48±0.00us | In:(128, 2048, 7, 7) | Out:(128, 2048, 7, 7) | Params:4096
+# RAW_FWD: [811.8338882923126]
+# RAW_BWD: [3038.4822748601437]
+
+Hook:511 | add_add_49 | Type:Add | FWD:98.27±0.00us | BWD:0.00±0.00us | In:(torch.Size([128, 2048, 7, 7]), torch.Size([128, 2048, 7, 7])) | Out:(128, 2048, 7, 7) | Params:0
+# RAW_FWD: [98.27036410570145]
+# RAW_BWD: [0]
+
+Hook:512 | layer4_2_relu_fx_layer4_2_relu_2 | Type:ReLU | FWD:93.42±0.00us | BWD:0.00±0.00us | In:(128, 2048, 7, 7) | Out:(128, 2048, 7, 7) | Params:0
+# RAW_FWD: [93.42143312096596]
+# RAW_BWD: [0]
+
+Hook:513 | avgpool | Type:AdaptiveAvgPool2d | FWD:306.43±0.00us | BWD:0.00±0.00us | In:(128, 2048, 7, 7) | Out:(128, 2048, 1, 1) | Params:0
+# RAW_FWD: [306.43073841929436]
+# RAW_BWD: [0]
+
+Hook:514 | fc | Type:Linear | FWD:131.32±0.00us | BWD:689.02±0.00us | In:(128, 2048) | Out:(128, 1000) | Params:2049000
+# RAW_FWD: [131.32020831108093]
+# RAW_BWD: [689.022708684206]
+

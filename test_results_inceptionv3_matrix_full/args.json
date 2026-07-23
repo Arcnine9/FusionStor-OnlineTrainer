@@ -1,0 +1,37 @@
+{
+  "models": [
+    "InceptionV3"
+  ],
+  "batch_sizes": [
+    64,
+    128,
+    256,
+    512
+  ],
+  "input_heights": [
+    224,
+    299,
+    384
+  ],
+  "input_widths": [
+    224,
+    299,
+    384
+  ],
+  "policies": [
+    "AscendHook",
+    "UNLIMITED"
+  ],
+  "gpu_memory_gb": [
+    54
+  ],
+  "device": 7,
+  "python": "/usr/bin/python",
+  "pre_profiling_runs": 1,
+  "pre_profiling_warmup": 1,
+  "gpg_timeout": 1800,
+  "pre_profiling_timeout": 3600,
+  "output_dir": "test_results_inceptionv3_matrix_full",
+  "skip_pre_profiling": false,
+  "dry_run": false
+}

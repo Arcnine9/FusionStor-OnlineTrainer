@@ -1,0 +1,710 @@
+[
+  {
+    "model": "ResNet152",
+    "batch_size": 64,
+    "input_H": 224,
+    "input_W": 224,
+    "policy": "AscendHook",
+    "gpu_memory_gb": 12,
+    "stages": [
+      {
+        "name": "offline_gpg",
+        "success": true,
+        "duration_sec": 0.09925216156989336,
+        "error": ""
+      },
+      {
+        "name": "pre_profiling",
+        "success": true,
+        "duration_sec": 202.95145504176617,
+        "error": ""
+      },
+      {
+        "name": "offline_gpg",
+        "success": true,
+        "duration_sec": 39.996419578790665,
+        "error": ""
+      }
+    ],
+    "total_tensors": 3003,
+    "total_tensor_bytes": 44091326464,
+    "weight_tensors": 622,
+    "weight_tensor_bytes": 242307072,
+    "non_weight_tensors": 2381,
+    "non_weight_tensor_bytes": 43849019392,
+    "lifecycle_tensors": 2381,
+    "total_hidden_intervals": 731,
+    "total_hidden_duration_us": 0.0,
+    "total_fwd_time_us": 164341.08000000005,
+    "total_bwd_time_us": 587869.5400000005,
+    "total_hook_time_us": 752210.6200000006,
+    "total_global_bytes": 44129861632,
+    "target_gpu_bytes": 12756052869,
+    "peak_gpu_bytes": 17376694272,
+    "min_gpu_bytes": 525549568,
+    "hooks_exceeding_target": 893,
+    "total_events": 155,
+    "event_counts": {
+      "extract": 31,
+      "d2h": 31,
+      "wait_d2h": 31,
+      "h2d": 31,
+      "wait_h2d": 31
+    },
+    "unique_tensors_migrated": 31,
+    "peak_gpu_gb": 16.1833,
+    "target_gpu_gb": 11.88,
+    "total_global_gb": 41.0991,
+    "total_tensor_gb": 41.0632,
+    "memory_reduction_ratio": 0.6062
+  },
+  {
+    "model": "ResNet152",
+    "batch_size": 64,
+    "input_H": 224,
+    "input_W": 224,
+    "policy": "UNLIMITED",
+    "gpu_memory_gb": 12,
+    "stages": [
+      {
+        "name": "offline_gpg",
+        "success": true,
+        "duration_sec": 0.0986097389832139,
+        "error": ""
+      },
+      {
+        "name": "pre_profiling",
+        "success": true,
+        "duration_sec": 198.20322622032836,
+        "error": ""
+      },
+      {
+        "name": "offline_gpg",
+        "success": true,
+        "duration_sec": 11.367301071062684,
+        "error": ""
+      }
+    ],
+    "total_tensors": 3003,
+    "total_tensor_bytes": 44091326464,
+    "weight_tensors": 622,
+    "weight_tensor_bytes": 242307072,
+    "non_weight_tensors": 2381,
+    "non_weight_tensor_bytes": 43849019392,
+    "lifecycle_tensors": 2381,
+    "total_hidden_intervals": 731,
+    "total_hidden_duration_us": 0.0,
+    "total_fwd_time_us": 163362.84999999992,
+    "total_bwd_time_us": 587416.7500000002,
+    "total_hook_time_us": 750779.6000000001,
+    "total_global_bytes": 44129861632,
+    "target_gpu_bytes": 12756052869,
+    "peak_gpu_bytes": 17376694272,
+    "min_gpu_bytes": 525549568,
+    "hooks_exceeding_target": 429,
+    "total_events": 560,
+    "event_counts": {
+      "extract": 112,
+      "d2h": 112,
+      "wait_d2h": 112,
+      "h2d": 112,
+      "wait_h2d": 112
+    },
+    "unique_tensors_migrated": 112,
+    "peak_gpu_gb": 16.1833,
+    "target_gpu_gb": 11.88,
+    "total_global_gb": 41.0991,
+    "total_tensor_gb": 41.0632,
+    "memory_reduction_ratio": 0.6062
+  },
+  {
+    "model": "ResNet152",
+    "batch_size": 64,
+    "input_H": 299,
+    "input_W": 299,
+    "policy": "AscendHook",
+    "gpu_memory_gb": 12,
+    "stages": [
+      {
+        "name": "offline_gpg",
+        "success": true,
+        "duration_sec": 0.09699388174340129,
+        "error": ""
+      },
+      {
+        "name": "pre_profiling",
+        "success": true,
+        "duration_sec": 341.39811110217124,
+        "error": ""
+      },
+      {
+        "name": "offline_gpg",
+        "success": true,
+        "duration_sec": 59.656119101215154,
+        "error": ""
+      }
+    ],
+    "total_tensors": 3003,
+    "total_tensor_bytes": 80473776128,
+    "weight_tensors": 622,
+    "weight_tensor_bytes": 242307072,
+    "non_weight_tensors": 2381,
+    "non_weight_tensor_bytes": 80231469056,
+    "lifecycle_tensors": 2381,
+    "total_hidden_intervals": 731,
+    "total_hidden_duration_us": 0.0,
+    "total_fwd_time_us": 228345.00999999995,
+    "total_bwd_time_us": 975938.7999999995,
+    "total_hook_time_us": 1204283.8099999994,
+    "total_global_bytes": 80542437376,
+    "target_gpu_bytes": 12756052869,
+    "peak_gpu_bytes": 31679574016,
+    "min_gpu_bytes": 748920832,
+    "hooks_exceeding_target": 2266,
+    "total_events": 315,
+    "event_counts": {
+      "extract": 63,
+      "d2h": 63,
+      "wait_d2h": 63,
+      "h2d": 63,
+      "wait_h2d": 63
+    },
+    "unique_tensors_migrated": 63,
+    "peak_gpu_gb": 29.5039,
+    "target_gpu_gb": 11.88,
+    "total_global_gb": 75.011,
+    "total_tensor_gb": 74.947,
+    "memory_reduction_ratio": 0.6067
+  },
+  {
+    "model": "ResNet152",
+    "batch_size": 64,
+    "input_H": 299,
+    "input_W": 299,
+    "policy": "UNLIMITED",
+    "gpu_memory_gb": 12,
+    "stages": [
+      {
+        "name": "offline_gpg",
+        "success": true,
+        "duration_sec": 0.09961438365280628,
+        "error": ""
+      },
+      {
+        "name": "pre_profiling",
+        "success": true,
+        "duration_sec": 436.61178073612973,
+        "error": ""
+      },
+      {
+        "name": "offline_gpg",
+        "success": true,
+        "duration_sec": 66.92672902392223,
+        "error": ""
+      }
+    ],
+    "total_tensors": 3003,
+    "total_tensor_bytes": 80473776128,
+    "weight_tensors": 622,
+    "weight_tensor_bytes": 242307072,
+    "non_weight_tensors": 2381,
+    "non_weight_tensor_bytes": 80231469056,
+    "lifecycle_tensors": 2381,
+    "total_hidden_intervals": 731,
+    "total_hidden_duration_us": 0.0,
+    "total_fwd_time_us": 223808.70999999988,
+    "total_bwd_time_us": 971443.1400000006,
+    "total_hook_time_us": 1195251.8500000006,
+    "total_global_bytes": 80542437376,
+    "target_gpu_bytes": 12756052869,
+    "peak_gpu_bytes": 31679574016,
+    "min_gpu_bytes": 748920832,
+    "hooks_exceeding_target": 1282,
+    "total_events": 1180,
+    "event_counts": {
+      "extract": 236,
+      "d2h": 236,
+      "wait_d2h": 236,
+      "h2d": 236,
+      "wait_h2d": 236
+    },
+    "unique_tensors_migrated": 236,
+    "peak_gpu_gb": 29.5039,
+    "target_gpu_gb": 11.88,
+    "total_global_gb": 75.011,
+    "total_tensor_gb": 74.947,
+    "memory_reduction_ratio": 0.6067
+  },
+  {
+    "model": "ResNet152",
+    "batch_size": 128,
+    "input_H": 224,
+    "input_W": 224,
+    "policy": "AscendHook",
+    "gpu_memory_gb": 12,
+    "stages": [
+      {
+        "name": "offline_gpg",
+        "success": true,
+        "duration_sec": 0.09999994607642293,
+        "error": ""
+      },
+      {
+        "name": "pre_profiling",
+        "success": true,
+        "duration_sec": 370.84637077432126,
+        "error": ""
+      },
+      {
+        "name": "offline_gpg",
+        "success": true,
+        "duration_sec": 61.91510214889422,
+        "error": ""
+      }
+    ],
+    "total_tensors": 3003,
+    "total_tensor_bytes": 87695425536,
+    "weight_tensors": 622,
+    "weight_tensor_bytes": 242307072,
+    "non_weight_tensors": 2381,
+    "non_weight_tensor_bytes": 87453118464,
+    "lifecycle_tensors": 2381,
+    "total_hidden_intervals": 731,
+    "total_hidden_duration_us": 0.0,
+    "total_fwd_time_us": 249984.53000000006,
+    "total_bwd_time_us": 1096569.6099999999,
+    "total_hook_time_us": 1346554.14,
+    "total_global_bytes": 87772495872,
+    "target_gpu_bytes": 12756052869,
+    "peak_gpu_bytes": 34505576448,
+    "min_gpu_bytes": 808140800,
+    "hooks_exceeding_target": 2364,
+    "total_events": 340,
+    "event_counts": {
+      "extract": 68,
+      "d2h": 68,
+      "wait_d2h": 68,
+      "h2d": 68,
+      "wait_h2d": 68
+    },
+    "unique_tensors_migrated": 68,
+    "peak_gpu_gb": 32.1358,
+    "target_gpu_gb": 11.88,
+    "total_global_gb": 81.7445,
+    "total_tensor_gb": 81.6727,
+    "memory_reduction_ratio": 0.6069
+  },
+  {
+    "model": "ResNet152",
+    "batch_size": 128,
+    "input_H": 224,
+    "input_W": 224,
+    "policy": "UNLIMITED",
+    "gpu_memory_gb": 12,
+    "stages": [
+      {
+        "name": "offline_gpg",
+        "success": true,
+        "duration_sec": 0.100927519146353,
+        "error": ""
+      },
+      {
+        "name": "pre_profiling",
+        "success": true,
+        "duration_sec": 371.1531998589635,
+        "error": ""
+      },
+      {
+        "name": "offline_gpg",
+        "success": true,
+        "duration_sec": 87.22229062672704,
+        "error": ""
+      }
+    ],
+    "total_tensors": 3003,
+    "total_tensor_bytes": 87695425536,
+    "weight_tensors": 622,
+    "weight_tensor_bytes": 242307072,
+    "non_weight_tensors": 2381,
+    "non_weight_tensor_bytes": 87453118464,
+    "lifecycle_tensors": 2381,
+    "total_hidden_intervals": 731,
+    "total_hidden_duration_us": 0.0,
+    "total_fwd_time_us": 258331.05000000016,
+    "total_bwd_time_us": 1100099.7199999997,
+    "total_hook_time_us": 1358430.77,
+    "total_global_bytes": 87772495872,
+    "target_gpu_bytes": 12756052869,
+    "peak_gpu_bytes": 34505576448,
+    "min_gpu_bytes": 808140800,
+    "hooks_exceeding_target": 1666,
+    "total_events": 1410,
+    "event_counts": {
+      "extract": 282,
+      "d2h": 282,
+      "wait_d2h": 282,
+      "h2d": 282,
+      "wait_h2d": 282
+    },
+    "unique_tensors_migrated": 282,
+    "peak_gpu_gb": 32.1358,
+    "target_gpu_gb": 11.88,
+    "total_global_gb": 81.7445,
+    "total_tensor_gb": 81.6727,
+    "memory_reduction_ratio": 0.6069
+  },
+  {
+    "model": "ResNet152",
+    "batch_size": 128,
+    "input_H": 299,
+    "input_W": 299,
+    "policy": "AscendHook",
+    "gpu_memory_gb": 12,
+    "stages": [
+      {
+        "name": "offline_gpg",
+        "success": true,
+        "duration_sec": 0.09744948474690318,
+        "error": ""
+      },
+      {
+        "name": "pre_profiling",
+        "success": true,
+        "duration_sec": 656.8681494570337,
+        "error": ""
+      },
+      {
+        "name": "offline_gpg",
+        "success": true,
+        "duration_sec": 74.52712416416034,
+        "error": ""
+      }
+    ],
+    "total_tensors": 3003,
+    "total_tensor_bytes": 160460324864,
+    "weight_tensors": 622,
+    "weight_tensor_bytes": 242307072,
+    "non_weight_tensors": 2381,
+    "non_weight_tensor_bytes": 160218017792,
+    "lifecycle_tensors": 2381,
+    "total_hidden_intervals": 731,
+    "total_hidden_duration_us": 0.0,
+    "total_fwd_time_us": 392165.4900000003,
+    "total_bwd_time_us": 1883490.0899999985,
+    "total_hook_time_us": 2275655.5799999987,
+    "total_global_bytes": 160597647360,
+    "target_gpu_bytes": 12756052869,
+    "peak_gpu_bytes": 63111335936,
+    "min_gpu_bytes": 1254883328,
+    "hooks_exceeding_target": 2863,
+    "total_events": 330,
+    "event_counts": {
+      "extract": 66,
+      "d2h": 66,
+      "wait_d2h": 66,
+      "h2d": 66,
+      "wait_h2d": 66
+    },
+    "unique_tensors_migrated": 66,
+    "peak_gpu_gb": 58.777,
+    "target_gpu_gb": 11.88,
+    "total_global_gb": 149.5682,
+    "total_tensor_gb": 149.4403,
+    "memory_reduction_ratio": 0.607
+  },
+  {
+    "model": "ResNet152",
+    "batch_size": 128,
+    "input_H": 299,
+    "input_W": 299,
+    "policy": "UNLIMITED",
+    "gpu_memory_gb": 12,
+    "stages": [
+      {
+        "name": "offline_gpg",
+        "success": true,
+        "duration_sec": 0.09887565998360515,
+        "error": ""
+      },
+      {
+        "name": "pre_profiling",
+        "success": true,
+        "duration_sec": 655.7209832808003,
+        "error": ""
+      },
+      {
+        "name": "offline_gpg",
+        "success": true,
+        "duration_sec": 112.03115439414978,
+        "error": ""
+      }
+    ],
+    "total_tensors": 3003,
+    "total_tensor_bytes": 160460324864,
+    "weight_tensors": 622,
+    "weight_tensor_bytes": 242307072,
+    "non_weight_tensors": 2381,
+    "non_weight_tensor_bytes": 160218017792,
+    "lifecycle_tensors": 2381,
+    "total_hidden_intervals": 731,
+    "total_hidden_duration_us": 0.0,
+    "total_fwd_time_us": 389542.4199999995,
+    "total_bwd_time_us": 1877837.500000001,
+    "total_hook_time_us": 2267379.9200000004,
+    "total_global_bytes": 160597647360,
+    "target_gpu_bytes": 12756052869,
+    "peak_gpu_bytes": 63111335936,
+    "min_gpu_bytes": 1254883328,
+    "hooks_exceeding_target": 2648,
+    "total_events": 1530,
+    "event_counts": {
+      "extract": 306,
+      "d2h": 306,
+      "wait_d2h": 306,
+      "h2d": 306,
+      "wait_h2d": 306
+    },
+    "unique_tensors_migrated": 305,
+    "peak_gpu_gb": 58.777,
+    "target_gpu_gb": 11.88,
+    "total_global_gb": 149.5682,
+    "total_tensor_gb": 149.4403,
+    "memory_reduction_ratio": 0.607
+  },
+  {
+    "model": "ResNet152",
+    "batch_size": 256,
+    "input_H": 224,
+    "input_W": 224,
+    "policy": "AscendHook",
+    "gpu_memory_gb": 12,
+    "stages": [
+      {
+        "name": "offline_gpg",
+        "success": true,
+        "duration_sec": 0.09885462000966072,
+        "error": ""
+      },
+      {
+        "name": "pre_profiling",
+        "success": true,
+        "duration_sec": 713.0654100421816,
+        "error": ""
+      },
+      {
+        "name": "offline_gpg",
+        "success": true,
+        "duration_sec": 71.09837051900104,
+        "error": ""
+      }
+    ],
+    "total_tensors": 3003,
+    "total_tensor_bytes": 174903631872,
+    "weight_tensors": 622,
+    "weight_tensor_bytes": 242307072,
+    "non_weight_tensors": 2381,
+    "non_weight_tensor_bytes": 174661324800,
+    "lifecycle_tensors": 2381,
+    "total_hidden_intervals": 731,
+    "total_hidden_duration_us": 0.0,
+    "total_fwd_time_us": 436486.8799999996,
+    "total_bwd_time_us": 2119739.0300000007,
+    "total_hook_time_us": 2556225.91,
+    "total_global_bytes": 175057772544,
+    "target_gpu_bytes": 12756052869,
+    "peak_gpu_bytes": 68763340800,
+    "min_gpu_bytes": 1373323264,
+    "hooks_exceeding_target": 2917,
+    "total_events": 345,
+    "event_counts": {
+      "extract": 69,
+      "d2h": 69,
+      "wait_d2h": 69,
+      "h2d": 69,
+      "wait_h2d": 69
+    },
+    "unique_tensors_migrated": 69,
+    "peak_gpu_gb": 64.0409,
+    "target_gpu_gb": 11.88,
+    "total_global_gb": 163.0353,
+    "total_tensor_gb": 162.8917,
+    "memory_reduction_ratio": 0.6072
+  },
+  {
+    "model": "ResNet152",
+    "batch_size": 256,
+    "input_H": 224,
+    "input_W": 224,
+    "policy": "UNLIMITED",
+    "gpu_memory_gb": 12,
+    "stages": [
+      {
+        "name": "offline_gpg",
+        "success": true,
+        "duration_sec": 0.10037271631881595,
+        "error": ""
+      },
+      {
+        "name": "pre_profiling",
+        "success": true,
+        "duration_sec": 714.0410588011146,
+        "error": ""
+      },
+      {
+        "name": "offline_gpg",
+        "success": true,
+        "duration_sec": 114.44746350031346,
+        "error": ""
+      }
+    ],
+    "total_tensors": 3003,
+    "total_tensor_bytes": 174903631872,
+    "weight_tensors": 622,
+    "weight_tensor_bytes": 242307072,
+    "non_weight_tensors": 2381,
+    "non_weight_tensor_bytes": 174661324800,
+    "lifecycle_tensors": 2381,
+    "total_hidden_intervals": 731,
+    "total_hidden_duration_us": 0.0,
+    "total_fwd_time_us": 440997.6600000002,
+    "total_bwd_time_us": 2117650.410000001,
+    "total_hook_time_us": 2558648.070000001,
+    "total_global_bytes": 175057772544,
+    "target_gpu_bytes": 12756052869,
+    "peak_gpu_bytes": 68763340800,
+    "min_gpu_bytes": 1373323264,
+    "hooks_exceeding_target": 2744,
+    "total_events": 1530,
+    "event_counts": {
+      "extract": 306,
+      "d2h": 306,
+      "wait_d2h": 306,
+      "h2d": 306,
+      "wait_h2d": 306
+    },
+    "unique_tensors_migrated": 305,
+    "peak_gpu_gb": 64.0409,
+    "target_gpu_gb": 11.88,
+    "total_global_gb": 163.0353,
+    "total_tensor_gb": 162.8917,
+    "memory_reduction_ratio": 0.6072
+  },
+  {
+    "model": "ResNet152",
+    "batch_size": 256,
+    "input_H": 299,
+    "input_W": 299,
+    "policy": "AscendHook",
+    "gpu_memory_gb": 12,
+    "stages": [
+      {
+        "name": "offline_gpg",
+        "success": true,
+        "duration_sec": 0.09978793375194073,
+        "error": ""
+      },
+      {
+        "name": "pre_profiling",
+        "success": true,
+        "duration_sec": 1283.4633314087987,
+        "error": ""
+      },
+      {
+        "name": "offline_gpg",
+        "success": true,
+        "duration_sec": 72.72338382806629,
+        "error": ""
+      }
+    ],
+    "total_tensors": 3003,
+    "total_tensor_bytes": 320433422336,
+    "weight_tensors": 622,
+    "weight_tensor_bytes": 242307072,
+    "non_weight_tensors": 2381,
+    "non_weight_tensor_bytes": 320191115264,
+    "lifecycle_tensors": 2381,
+    "total_hidden_intervals": 731,
+    "total_hidden_duration_us": 0.0,
+    "total_fwd_time_us": 698058.1900000002,
+    "total_bwd_time_us": 3659934.5600000005,
+    "total_hook_time_us": 4357992.750000001,
+    "total_global_bytes": 320708063232,
+    "target_gpu_bytes": 12756052869,
+    "peak_gpu_bytes": 125974851584,
+    "min_gpu_bytes": 2266800128,
+    "hooks_exceeding_target": 3021,
+    "total_events": 305,
+    "event_counts": {
+      "extract": 61,
+      "d2h": 61,
+      "wait_d2h": 61,
+      "h2d": 61,
+      "wait_h2d": 61
+    },
+    "unique_tensors_migrated": 61,
+    "peak_gpu_gb": 117.3232,
+    "target_gpu_gb": 11.88,
+    "total_global_gb": 298.6827,
+    "total_tensor_gb": 298.4269,
+    "memory_reduction_ratio": 0.6072
+  },
+  {
+    "model": "ResNet152",
+    "batch_size": 256,
+    "input_H": 299,
+    "input_W": 299,
+    "policy": "UNLIMITED",
+    "gpu_memory_gb": 12,
+    "stages": [
+      {
+        "name": "offline_gpg",
+        "success": true,
+        "duration_sec": 0.09944535186514258,
+        "error": ""
+      },
+      {
+        "name": "pre_profiling",
+        "success": true,
+        "duration_sec": 1284.3211499899626,
+        "error": ""
+      },
+      {
+        "name": "offline_gpg",
+        "success": true,
+        "duration_sec": 121.27511892421171,
+        "error": ""
+      }
+    ],
+    "total_tensors": 3003,
+    "total_tensor_bytes": 320433422336,
+    "weight_tensors": 622,
+    "weight_tensor_bytes": 242307072,
+    "non_weight_tensors": 2381,
+    "non_weight_tensor_bytes": 320191115264,
+    "lifecycle_tensors": 2381,
+    "total_hidden_intervals": 731,
+    "total_hidden_duration_us": 0.0,
+    "total_fwd_time_us": 697529.0799999995,
+    "total_bwd_time_us": 3657104.8700000015,
+    "total_hook_time_us": 4354633.950000001,
+    "total_global_bytes": 320708063232,
+    "target_gpu_bytes": 12756052869,
+    "peak_gpu_bytes": 125974851584,
+    "min_gpu_bytes": 2266800128,
+    "hooks_exceeding_target": 2991,
+    "total_events": 1535,
+    "event_counts": {
+      "extract": 307,
+      "d2h": 307,
+      "wait_d2h": 307,
+      "h2d": 307,
+      "wait_h2d": 307
+    },
+    "unique_tensors_migrated": 305,
+    "peak_gpu_gb": 117.3232,
+    "target_gpu_gb": 11.88,
+    "total_global_gb": 298.6827,
+    "total_tensor_gb": 298.4269,
+    "memory_reduction_ratio": 0.6072
+  }
+]
