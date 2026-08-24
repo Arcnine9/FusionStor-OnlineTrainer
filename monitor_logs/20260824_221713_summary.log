@@ -1,0 +1,28 @@
+[2026-08-24 22:17:15] 启动训练: python train.py --config ./data/ResNet/ResNet152_b256_h224_w224_UNLIMITED.yaml --mem-profile
+========== 监控汇总 ==========
+状态: COMPLETED
+开始时间: 2026-08-24 22:17:15
+结束时间: 2026-08-24 22:18:10
+持续时间: 55 秒
+训练退出码: 1
+
+--- CPU 内存统计 ---
+采样点数: 25
+平均使用率: 1.6%
+峰值使用率: 4.3%
+平均使用: 33898 MiB
+峰值使用: 88804 MiB
+
+--- NPU 0 HBM显存统计 ---
+采样点数: 25
+平均使用率: 26.6%
+峰值使用率: 82.7%
+平均使用: 17417 MB
+峰值使用: 54206 MB
+
+日志文件:
+  CPU 内存% : ./monitor_logs/20260824_221713_cpu_mem_pct.log
+  CPU 内存MiB: ./monitor_logs/20260824_221713_cpu_mem_abs.log
+  NPU 0 HBM% : ./monitor_logs/20260824_221713_gpu_mem_pct.log
+  NPU 0 HBM MB: ./monitor_logs/20260824_221713_gpu_mem_abs.log
+  汇总报告  : ./monitor_logs/20260824_221713_summary.log

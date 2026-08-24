@@ -1,0 +1,1 @@
+[2026-08-24 22:11:31] 启动训练: python train.py --config ./data/ResNet/ResNet152_b256_h224_w224_AscendHook.yaml --mem-profile

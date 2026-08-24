@@ -1,0 +1,28 @@
+[2026-08-24 22:22:44] 启动训练: python train.py --config ./data/Inception/InceptionV3_b512_h299_w299_AscendHook.yaml --mem-profile
+========== 监控汇总 ==========
+状态: COMPLETED
+开始时间: 2026-08-24 22:22:44
+结束时间: 2026-08-24 22:23:59
+持续时间: 75 秒
+训练退出码: 1
+
+--- CPU 内存统计 ---
+采样点数: 32
+平均使用率: 1.7%
+峰值使用率: 3.6%
+平均使用: 35752 MiB
+峰值使用: 73718 MiB
+
+--- NPU 0 HBM显存统计 ---
+采样点数: 32
+平均使用率: 38.9%
+峰值使用率: 94.1%
+平均使用: 25484 MB
+峰值使用: 61654 MB
+
+日志文件:
+  CPU 内存% : ./monitor_logs/20260824_222242_cpu_mem_pct.log
+  CPU 内存MiB: ./monitor_logs/20260824_222242_cpu_mem_abs.log
+  NPU 0 HBM% : ./monitor_logs/20260824_222242_gpu_mem_pct.log
+  NPU 0 HBM MB: ./monitor_logs/20260824_222242_gpu_mem_abs.log
+  汇总报告  : ./monitor_logs/20260824_222242_summary.log

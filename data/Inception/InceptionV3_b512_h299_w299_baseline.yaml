@@ -1,0 +1,26 @@
+# 配置
+# InceptionV3 b512 h299 w299 基线（无向量迁移）
+# 用于与 AscendHook / UNLIMITED 对比显存占用
+net: InceptionV3
+class_path: /models/DNN_data/classes.txt
+width: 299
+height: 299
+train:
+  epoch: 1
+  pre_epoch: 0
+  batch_size: 512
+  lr: 0.001
+  train_data: /models/DNN_data
+  test_data: /models/DNN_data
+  is_gpu: True
+  num_workers: 128
+  out_model_path: /models/DNN_data/model
+  rotating: False
+  prof_path: /models/DNN_data/prof
+  hook_verbose: False
+  enable_vector_transfer: False  # 关闭向量迁移
+  memory_fraction: 1.0  # 54GB / 64GB，与离线分析目标一致
+
+test:
+  model_path: /models/DNN_data/model
+  is_gpu: True
