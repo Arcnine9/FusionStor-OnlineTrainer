@@ -440,7 +440,11 @@ size_t DeviceCachingAllocator::round_size(size_t size)
         size_t block_round_size = kMinBlockSize * ((size + kMinBlockSize - 1) / kMinBlockSize);
         if (block_round_size > kSmallSize) {
             // if block will alloc from large_blocks, round to 2M
-            block_round_size = kGranularity * ((size + kGranularity - 1) / kGranularity);
+            // FusionStor 修改：2MB 对齐按 +32B 之前的原始 size 计算，
+            // 避免恰好 2MB 整数倍的大块请求被 +32B 顶到下一个 2MB chunk
+            // （否则每个活跃大块多算 2MB，训练峰值 allocated 虚高几百 MB）。
+            // 2MB 粒度对 VMM segment split 是硬要求，不能整体去掉。
+            block_round_size = kGranularity * ((size - 32 + kGranularity - 1) / kGranularity);
         }
         return block_round_size;
     }

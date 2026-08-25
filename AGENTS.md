@@ -170,6 +170,12 @@ ModuleNotFoundError: No module named 'torch'
 
 即：当时 OOM 的主因是 **lazy_release 池占住设备内存**（最多 3 块 ×675MB 已 swap-out 的块不 resize(0)，在 14.27GB allowed 硬帽下顶破峰值），而非分配器碎片。`lazy_release: False` 时两种 allocator 都能跑，VMM 的 stitch 在本配置下没有施展场景。建议默认 `lazy_release: False` + `vmm_allocator: True`（VMM 作为底座无副作用，真实碎片压力下 stitch 才介入）。
 
+**已知问题与修复（2026-08-25 第二轮）**：
+
+1. `round_size` 的 `+32B`（上游 GLake 自带）会把恰好 2MB 整数倍的大块请求顶到下一个 2MB chunk，每个活跃大块 allocated 虚高 2MB（训练峰值约几百 MB）。已在 `DeviceCachingAllocator.cpp::round_size` 修复：2MB 对齐按 +32B 之前的原始 size 计算。修复后微测 allocated 与 stock 持平。
+2. 残留：`inactive_split_bytes` 统计在拆分/合并路径上记账有误（会出现负值），不影响分配正确性，但 oom_guard 日志的 inactive 列不可信，后续再修。
+3. 设计使然：VMM 每个大块独立 VmmSegment，物理 chunk 常驻映射，free 后不主动归还设备（靠 empty_cache/OOM 路径），因此 npu-smi 看到的 HBM 和 reserved 天然比 stock 高——这是用常驻物理内存换 stitch 能力，不是泄漏。
+
 ## 6. 相关文件
 
 ```text
