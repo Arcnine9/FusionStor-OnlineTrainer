@@ -363,6 +363,10 @@ class HookManager:
         BWD (backward_hook): 保守处理，只等待不 resize（backward 时 autograd 可能仍引用 tensor）
         """
         def hook(*args):
+            # test/eval 阶段（no_grad）不做迁移相关处理（backward hook 在
+            # no_grad 下本就不会触发，此门控主要拦截 test 阶段的 pre_forward）
+            if not torch.is_grad_enabled():
+                return
             events = []
             for etype in ["wait_d2h", "wait_d2s"]:
                 events.extend(self.module_events_directional.get((module_name, etype, is_forward), []))
@@ -493,6 +497,10 @@ class HookManager:
     def _make_forward_hook(self, module_name: str):
         """forward hook: extract 捕获 output; d2h/d2s 启动对应 offload 迁移"""
         def hook(module, inputs, output):
+            # test/eval 阶段（no_grad）不做迁移：激活不被 autograd 保存，
+            # swap 无意义，白耗 D2H 带宽并残留 swap entries
+            if not torch.is_grad_enabled():
+                return
             # 预先收集该模块有哪些 tensor 走 SSD
             ssd_tensor_ids = set()
             for etype in ["d2s", "wait_d2s", "s2d", "wait_s2d"]:
