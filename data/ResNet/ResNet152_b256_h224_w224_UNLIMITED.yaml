@@ -22,8 +22,6 @@ train:
   enable_vector_transfer: True
   prefetch_config: data/ResNet/prefetch_b256_h224_w224_UNLIMITED.config
   memory_fraction: 0.84375
-  lazy_release: True
-  oom_retry: 3
 
 test:
   model_path: /models/DNN_data/model

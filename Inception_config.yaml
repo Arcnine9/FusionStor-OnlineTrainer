@@ -18,6 +18,7 @@ train:
   hook_verbose: False  
   enable_vector_transfer: True  # 是否启用向量传输
   memory_fraction: 0.25
+  vmm_allocator: True  # 是否启用 VMM allocator（抗碎片，需在 csrc/npu_vmm_alloc 下先 build）
 test:
   model_path: /models/train7_data/DNN_data/model  # 测试所用的模型路径
   is_gpu: True  # 是否使用gpu

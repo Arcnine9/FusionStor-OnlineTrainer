@@ -413,22 +413,22 @@ class HookManager:
             if self.debug:
                 print(f"[HOOK-DEBUG] {module_name}: [{direction}] waiting for D2H of tensor {tensor_id} (wait={need_wait}, resize={do_resize})...", flush=True)
             
-            # 开启 lazy_release 且允许 resize 时：先完成 wait 但不 resize，再加入延迟释放池
-            if self.swap_manager.lazy_release and do_resize:
-                swap_tensor.wait_d2h_and_release(
-                    self.swap_manager.prefetch_stream,
-                    self.swap_manager.event_pool,
-                    need_wait,
-                    do_resize=False
-                )
-                self.swap_manager.defer_release(swap_tensor)
-            else:
-                swap_tensor.wait_d2h_and_release(
-                    self.swap_manager.prefetch_stream,
-                    self.swap_manager.event_pool,
-                    need_wait,
-                    do_resize
-                )
+            # lazy_release 已停用（见 AGENTS.md §5.5）：保留代码以便后续参考，走立即释放路径
+            # if self.swap_manager.lazy_release and do_resize:
+            #     swap_tensor.wait_d2h_and_release(
+            #         self.swap_manager.prefetch_stream,
+            #         self.swap_manager.event_pool,
+            #         need_wait,
+            #         do_resize=False
+            #     )
+            #     self.swap_manager.defer_release(swap_tensor)
+            # else:
+            swap_tensor.wait_d2h_and_release(
+                self.swap_manager.prefetch_stream,
+                self.swap_manager.event_pool,
+                need_wait,
+                do_resize
+            )
             
             if self.debug:
                 print(f"[HOOK-DEBUG] {module_name}: tensor {tensor_id} released", flush=True)
@@ -450,22 +450,22 @@ class HookManager:
             if self.debug:
                 print(f"[HOOK-DEBUG] {module_name}: [{direction}] waiting for D2S of tensor {tensor_id} (wait={need_wait}, resize={do_resize})...", flush=True)
             
-            # 开启 lazy_release 且允许 resize 时：先完成 wait 但不 resize，再加入延迟释放池
-            if self.swap_manager.lazy_release and do_resize:
-                swap_tensor.wait_d2s_and_release(
-                    self.swap_manager.prefetch_stream,
-                    self.swap_manager.event_pool,
-                    need_wait,
-                    do_resize=False
-                )
-                self.swap_manager.defer_release(swap_tensor)
-            else:
-                swap_tensor.wait_d2s_and_release(
-                    self.swap_manager.prefetch_stream,
-                    self.swap_manager.event_pool,
-                    need_wait,
-                    do_resize
-                )
+            # lazy_release 已停用（见 AGENTS.md §5.5）：保留代码以便后续参考，走立即释放路径
+            # if self.swap_manager.lazy_release and do_resize:
+            #     swap_tensor.wait_d2s_and_release(
+            #         self.swap_manager.prefetch_stream,
+            #         self.swap_manager.event_pool,
+            #         need_wait,
+            #         do_resize=False
+            #     )
+            #     self.swap_manager.defer_release(swap_tensor)
+            # else:
+            swap_tensor.wait_d2s_and_release(
+                self.swap_manager.prefetch_stream,
+                self.swap_manager.event_pool,
+                need_wait,
+                do_resize
+            )
             
             if self.debug:
                 print(f"[HOOK-DEBUG] {module_name}: tensor {tensor_id} released", flush=True)

@@ -1,4 +1,5 @@
 import os
+import sys
 import time
 import threading
 
@@ -304,11 +305,12 @@ class EventPool:
 class SwapManager:
     """
     管理所有 tensor 的 swap 操作，同时支持 NPU<->CPU 和 NPU<->SSD 两条路径。
-    
-    新增 lazy release 机制：
-    - wait_d2h / wait_d2s 完成时不立即 resize(0) 释放显存，而是把 tensor 加入 _lazy_release_pool
-    - OOM 发生时，从池中挑选 size 最接近需求（或无提示时最大）的 tensor 进行 resize 释放
-    - 通过延迟释放减少 PyTorch allocator 因小块空闲块分散而产生的碎片
+
+    【已停用】lazy release 机制（2026-08-25，见 AGENTS.md §5.5）：
+    实验证明在 memory_fraction 硬帽下，延迟释放池占住设备内存不放是 OOM 主因。
+    train.py 已硬编码 lazy_release=False，hook.py 中 lazy 分支已注释。
+    以下 _lazy_release_pool / defer_release / emergency_release /
+    flush_lazy_release_pool 等方法成为死代码，仅保留供后续参考。
     """
     def __init__(self, device: int = 0, buffer_count: int = 64,
                  enable_logging: bool = False,
@@ -531,7 +533,8 @@ class SwapManager:
         if swap_tensor.stat not in ("host", "ssd"):
             return
         
-        storage_size = swap_tensor.storage_size * swap_tensor.tensor.element_size()
+        # swap_tensor.storage_size 已经是 untyped_storage().size()，单位是字节
+        storage_size = swap_tensor.storage_size
         entry = {
             "tensor": swap_tensor.tensor,
             "swap_tensor": swap_tensor,
@@ -589,19 +592,44 @@ class SwapManager:
                 return 0
             
             if required_size is not None and required_size > 0:
-                candidate = min(valid, key=lambda e: abs(e["bytes"] - required_size))
+                # 只释放比申请量大的连续空间；否则释放小块只会制造更多碎片。
+                # 在足够大的条目中选最小的一个，尽量减少浪费。
+                fitting = [e for e in valid if e["bytes"] > required_size]
+                if fitting:
+                    candidate = min(fitting, key=lambda e: e["bytes"])
+                else:
+                    return 0
             else:
                 candidate = max(valid, key=lambda e: e["bytes"])
             
-            pool.remove(candidate)
+            # 必须通过 identity/index 删除，不能 list.remove(dict)：
+            # dict 里含有 torch.Tensor，== 比较会触发 tensor 逐元素比较，
+            # 形状不同会报 "The size of tensor a ... must match ..." 错误。
+            removed = False
+            for idx, entry in enumerate(pool):
+                if entry is candidate:
+                    pool.pop(idx)
+                    removed = True
+                    break
+            if not removed:
+                # 防御：理论上一定能找到
+                return 0
             self._lazy_released_bytes -= candidate["bytes"]
         
         freed = self._do_resize_zero(candidate)
         self._stats["lazy_emergency_released"] += 1
         
-        if self.enable_logging:
-            print(f"[LAZY-OOM] Emergency released tensor {candidate['tensor_id']}, "
-                  f"freed={freed/1024**2:.2f} MB, required={required_size/1024**2 if required_size else None} MB")
+        # 应急释放对诊断 OOM/碎片至关重要，始终打印（到 stderr）
+        print(
+            f"[LAZY-OOM] Released tensor_id={candidate['tensor_id']} "
+            f"module={candidate['swap_tensor'].module_name} "
+            f"state={candidate['state']} "
+            f"pool_size={candidate['bytes']/1024**2:.2f}MB "
+            f"freed={freed/1024**2:.2f}MB "
+            f"required={required_size/1024**2 if required_size else 'N/A'}MB "
+            f"remaining_pool={len(self._lazy_release_pool)}",
+            file=sys.stderr, flush=True,
+        )
         
         return freed
     
@@ -615,7 +643,7 @@ class SwapManager:
             total_freed += freed
         return total_freed
     
-    def flush_lazy_release_pool(self):
+    def flush_lazy_release_pool(self, count_stats: bool = False):
         """清空延迟释放池（例如 batch 结束时调用，避免跨 batch 持有显存）"""
         total = 0
         with self._lock:
@@ -623,7 +651,11 @@ class SwapManager:
             self._lazy_release_pool = []
         
         for entry in pool:
-            total += self._do_resize_zero(entry)
+            freed = self._do_resize_zero(entry)
+            if freed > 0:
+                total += freed
+                if count_stats:
+                    self._stats["lazy_emergency_released"] += 1
         
         self._lazy_released_bytes = 0
         if self.enable_logging and total > 0:

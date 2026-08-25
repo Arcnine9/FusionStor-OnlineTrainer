@@ -9,3 +9,14 @@ exception_info.*
 kernel_meta/
 __pycache__/
 *.pyc
+
+# Runtime artifacts
+monitor_logs/
+*.log
+mem_trace.jsonl
+fusion_result.json
+
+# VMM allocator build artifacts (rebuild via csrc/npu_vmm_alloc/build.sh)
+csrc/npu_vmm_alloc/libnpu_vmm_alloc.so
+csrc/libnaive_alloc.so
+csrc/test_vmm_minimal

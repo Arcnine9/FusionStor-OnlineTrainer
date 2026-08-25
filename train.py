@@ -73,6 +73,14 @@ with open(args.config, 'r', encoding='utf-8') as f_config:
     config = yaml.load(f_config.read(), Loader=yaml.FullLoader)
 
 # =========================
+# VMM allocator（可选，通过 config 配置）
+# 必须在任何 NPU 初始化（set_device/分配）之前装入，否则 torch_npu 拒绝换 allocator
+# =========================
+if torch.npu.is_available() and config["train"].get("vmm_allocator", False):
+    from swap_manager.vmm_allocator import install_vmm_allocator
+    install_vmm_allocator()
+
+# =========================
 # 显式设置 device 并确保上下文正确
 # =========================
 if torch.npu.is_available():
@@ -217,8 +225,16 @@ from swap_manager.oom_guard import run_with_oom_retry
 
 enable_vector_transfer = config["train"].get("enable_vector_transfer", True)
 hook_verbose = config["train"].get("hook_verbose", False) or args.debug
-lazy_release = config["train"].get("lazy_release", False)
-oom_retry = config["train"].get("oom_retry", 3)
+# lazy_release 机制已停用：实验证明延迟释放池在显存硬帽下会顶破峰值（见 AGENTS.md §5.5）。
+# 相关代码保留在 swapManager.py / hook.py / oom_guard.py 中以便后续参考，此处硬编码关闭。
+# lazy_release = config["train"].get("lazy_release", False)
+# oom_retry = config["train"].get("oom_retry", 3)
+# oom_empty_cache = config["train"].get("oom_empty_cache", False)
+# oom_flush_all = config["train"].get("oom_flush_all", False)
+lazy_release = False
+oom_retry = 3
+oom_empty_cache = False
+oom_flush_all = False
 
 if enable_vector_transfer:
     # 创建 SwapManager
@@ -323,7 +339,9 @@ if __name__ == "__main__":
             use_oom_guard = (lazy_release and oom_retry > 0 and swap_manager is not None)
             if use_oom_guard:
                 outputs, loss = run_with_oom_retry(
-                    train_core_step, swap_manager, max_retries=oom_retry
+                    train_core_step, swap_manager, max_retries=oom_retry,
+                    empty_cache_after_release=oom_empty_cache,
+                    flush_all_on_oom=oom_flush_all,
                 )
             else:
                 outputs, loss = train_core_step()

@@ -149,6 +149,27 @@ ModuleNotFoundError: No module named 'torch'
 7. **SSD 异步/同步可切换**：`SwapManager(..., ssd_async_mode=True)` 时，`launch_d2s` / `launch_s2d` 立即返回，同步点在 `wait_d2s` / `wait_s2d`；`ssd_async_mode=False` 时走同步阻塞调用。当前 C API 本身阻塞，异步模式由 Python 层 `ThreadPoolExecutor` 包装实现。`tests/test_ssd_async.py` 用带延迟的 Fake Backend 专门验证了这一语义。
 8. **API 前缀**：public 分支使用 `npu_nvme_init`、`npu_nvme_write_batch`、`npu_nvme_read_batch` 等，不再带 `transfer_` 前缀；`npu_nvme_get_total_blocks` 返回的是总字节数。
 
+## 5.5 VMM allocator（移植自 MindSpeed SmartSwap）
+
+`csrc/npu_vmm_alloc/` 存放从 MindSpeed master（`mindspeed/ops/csrc/pluggable_allocator/smart_swap`）移植的 VMM pluggable allocator，`bash build.sh` 编译出 `libnpu_vmm_alloc.so`。核心机制：显存按 2MB 物理 chunk（`aclrtMallocPhysical`）管理，大额分配找不到连续块时通过 VMM 重映射（`aclrtMapMem`/`aclrtUnmapMem`）把零散物理 chunk 拼成连续虚拟地址（stitch/fuse），从根上消除 first_fit 碎片。
+
+适配 torch_npu 2.1.0.post8 的关键改动：
+
+1. **缺失 API 剔除**：该版本无 `NPUMemorySwap.h`/`CachingHostAllocator.h`/`OpHook.h`，故未移植 `NPUSwapManager.cpp`/`SwapBindings.cpp`；`DeviceCachingAllocator.cpp`/`PluggableAllocator.cpp` 中对 NPUSwapManager 的引用改为 `VmmSwapBridge.h` 的 stub（swap 开关恒 false，预留后续接 FusionStor swap 后端的钩子）。
+2. **recordStream ABI 不兼容**：本版本 `NPUPluggableAllocator` 的 record/erase 回调签名是 `(void*, aclrtStream)`（裸指针），而 SmartSwap 原版是 `(void*, c10_npu::NPUStream)`（按值传类）。直接用会导致 `device_index()` 读出 -1，在 backward 线程 `SetDevice` 崩溃（"device id must be positive!"）。已将 `stream_uses`/`npu_events`/record/erase 全链路改为裸 `aclrtStream`，`EventPool` 改为池化裸 `aclrtEvent`（`AclEvent` 封装 `aclrtCreateEventWithFlag`/`aclrtRecordEvent`/`aclrtQueryEvent`/`aclrtSynchronizeEvent`），`insert_events` 中 device 一律用 `block->device`。
+3. **装入方式**：`swap_manager/vmm_allocator.py` 的 `install_vmm_allocator()`，通过 `NPUPluggableAllocator(so, "gmlake_malloc", "gmlake_free")` + `change_current_allocator` + ctypes wire 7 个 fn。**必须在任何 NPU 初始化（set_device/分配）之前调用**，否则 torch_npu 报 "Can't swap an already initialized allocator"。train.py 中由 config `train.vmm_allocator: true` 触发，装在 config 加载后、set_device 前。
+
+**15GB 限额（memory_fraction 0.234）InceptionV3 bs=128 对照实验结论**（2026-08-25）：
+
+| lazy_release | allocator | 结果 |
+|---|---|---|
+| True | stock | OOM（retry 20 也失败） |
+| True | VMM | 同样 OOM |
+| False | stock | 5 epoch 全程无 OOM 通过 |
+| False | VMM | 5 epoch 全程无 OOM 通过 |
+
+即：当时 OOM 的主因是 **lazy_release 池占住设备内存**（最多 3 块 ×675MB 已 swap-out 的块不 resize(0)，在 14.27GB allowed 硬帽下顶破峰值），而非分配器碎片。`lazy_release: False` 时两种 allocator 都能跑，VMM 的 stitch 在本配置下没有施展场景。建议默认 `lazy_release: False` + `vmm_allocator: True`（VMM 作为底座无副作用，真实碎片压力下 stitch 才介入）。
+
 ## 6. 相关文件
 
 ```text
@@ -166,8 +187,13 @@ ModuleNotFoundError: No module named 'torch'
 ├── run_ssd_async_test.sh                    # SSD 异步语义测试入口（fake backend）
 ├── run_ssd_async_real_test.sh               # SSD 异步语义测试入口（真实 NVMe，需 sudo）
 ├── swap_manager/swapManager.py              # SwapTensor / SwapTensorSSD / SwapManager
+├── swap_manager/vmm_allocator.py            # VMM allocator 安装器（train.vmm_allocator 开关）
 ├── swap_manager/hook.py                     # HookManager 双路径分发
 ├── swap_manager/npu_nvme_backend.py         # 已适配 public 分支 API
+├── csrc/npu_vmm_alloc/                      # VMM pluggable allocator（移植自 SmartSwap，build.sh 编译）
+├── csrc/test_vmm_minimal.cpp                # ACL VMM API 最小验证（g++ 直编）
+├── csrc/test_naive_allocator.cpp            # 朴素 allocator + change_current_allocator 最小验证
+├── tests/test_vmm_allocator_smoke.py        # VMM allocator smoke test
 └── docs/SSD_Swap_Hook_Integration.md        # SSD 卸载接口设计文档
 
 /home/user8/npu-nvme/

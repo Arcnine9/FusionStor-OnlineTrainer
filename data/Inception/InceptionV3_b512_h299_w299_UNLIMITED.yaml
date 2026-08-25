@@ -21,9 +21,7 @@ train:
   hook_verbose: False
   enable_vector_transfer: True
   prefetch_config: data/Inception/prefetch_b512_h299_w299_UNLIMITED.config
-  memory_fraction: 0.84375  # 54GB / 64GB，与离线分析目标一致
-  lazy_release: True       # 开启延迟释放，wait_d2h 时不立即 resize(0)
-  oom_retry: 3            # OOM 时从延迟释放池应急释放后重试
+  memory_fraction: 1.0  # 54GB / 64GB，与离线分析目标一致
 
 test:
   model_path: /models/DNN_data/model
