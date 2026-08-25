@@ -213,16 +213,20 @@ if args.pre_profiling:
 
 # ================= Swap / Hook =================
 from swap_manager import SwapManager, HookManager, HookManagerDebug
+from swap_manager.oom_guard import run_with_oom_retry
 
 enable_vector_transfer = config["train"].get("enable_vector_transfer", True)
 hook_verbose = config["train"].get("hook_verbose", False) or args.debug
+lazy_release = config["train"].get("lazy_release", False)
+oom_retry = config["train"].get("oom_retry", 3)
 
 if enable_vector_transfer:
     # 创建 SwapManager
     swap_manager = SwapManager(
         device=device.index,
         buffer_count=config["train"].get("buffer_count", 64),
-        enable_logging=hook_verbose
+        enable_logging=hook_verbose,
+        lazy_release=lazy_release
     )
     
     # 根据是否 debug 选择 HookManager 类型
@@ -282,35 +286,49 @@ if __name__ == "__main__":
             inputs = inputs.to(device)
             labels = labels.to(device)
 
-            optimizer.zero_grad()
-            
-            # ★ 显存采样：zero_grad 后（baseline）
-            if mem_profiler is not None:
-                mem_profiler.record("zero_grad", swap_manager)
+            def train_core_step():
+                """一个 batch 的核心训练步骤，用于 OOM 重试保护"""
+                optimizer.zero_grad()
+                
+                # ★ 显存采样：zero_grad 后（baseline）
+                if mem_profiler is not None:
+                    mem_profiler.record("zero_grad", swap_manager)
 
-            outputs = net(inputs)
-            
-            # ★ 显存采样：forward 完成（理论峰值）
-            if mem_profiler is not None:
-                mem_profiler.record("fwd_peak", swap_manager)
-            
-            loss = criterion(outputs, labels)
+                outputs_local = net(inputs)
+                
+                # ★ 显存采样：forward 完成（理论峰值）
+                if mem_profiler is not None:
+                    mem_profiler.record("fwd_peak", swap_manager)
+                
+                loss_local = criterion(outputs_local, labels)
+                
+                # ★ 显存采样：forward 后（D2H 已启动）
+                if mem_profiler is not None:
+                    mem_profiler.record("fwd_post", swap_manager)
+                
+                loss_local.backward()
+                
+                # ★ 显存采样：backward 完成（H2D 已恢复）
+                if mem_profiler is not None:
+                    mem_profiler.record("bwd_peak", swap_manager)
+                
+                # ★ 梯度裁剪：防止偶发梯度爆炸
+                torch.nn.utils.clip_grad_norm_(net.parameters(), max_norm=10.0)
+                
+                optimizer.step()
+                
+                return outputs_local, loss_local
+
+            # 启用 lazy_release 时，用 OOM guard 包裹核心步骤
+            use_oom_guard = (lazy_release and oom_retry > 0 and swap_manager is not None)
+            if use_oom_guard:
+                outputs, loss = run_with_oom_retry(
+                    train_core_step, swap_manager, max_retries=oom_retry
+                )
+            else:
+                outputs, loss = train_core_step()
+
             print(f"[DEBUG] Epoch {epoch+1}, Iter {i+1}/{len(trainloader)}, Loss: {loss.item():.4f}")
-            
-            # ★ 显存采样：forward 后（D2H 已启动）
-            if mem_profiler is not None:
-                mem_profiler.record("fwd_post", swap_manager)
-            
-            loss.backward()
-            
-            # ★ 显存采样：backward 完成（H2D 已恢复）
-            if mem_profiler is not None:
-                mem_profiler.record("bwd_peak", swap_manager)
-            
-            # ★ 梯度裁剪：防止偶发梯度爆炸
-            torch.nn.utils.clip_grad_norm_(net.parameters(), max_norm=10.0)
-            
-            optimizer.step()
 
             # 每个 batch 结束后清理 swap 状态
             if swap_manager is not None:

@@ -22,6 +22,8 @@ train:
   enable_vector_transfer: True
   prefetch_config: data/ResNet/prefetch_b256_h224_w224_AscendHook.config
   memory_fraction: 0.84375  # 54GB / 64GB，与离线分析目标一致
+  lazy_release: True       # 开启延迟释放，wait_d2h 时不立即 resize(0)
+  oom_retry: 3            # OOM 时从延迟释放池应急释放后重试
 
 test:
   model_path: /models/DNN_data/model

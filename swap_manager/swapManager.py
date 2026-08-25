@@ -30,7 +30,7 @@ class SwapTensor:
     - device: 已回到 NPU
     """
     def __init__(self, tensor: torch.Tensor, tensor_id: int,
-                 module_name: str, tag: str):
+                 module_name: str, tag: str, manager_lock=None):
         self.tensor = tensor
         self.tensor_id = tensor_id
         self.module_name = module_name
@@ -48,6 +48,8 @@ class SwapTensor:
         self.h2d_event = None
         
         self._released = False
+        # SwapManager 的锁，用于在 lazy release 场景下原子地判断/占用 NPU storage
+        self._manager_lock = manager_lock
     
     def launch_d2h(self, prefetch_stream: torch.npu.Stream, event_pool):
         """启动异步 D2H 迁移"""
@@ -87,13 +89,34 @@ class SwapTensor:
         if self.stat != "host":
             return
         
+        # 延迟释放场景：原 NPU 向量还没被释放，直接跳过预取。
+        # 为了避免 emergency_release 在 size 检查和 stat 更新之间释放该 storage，
+        # 在持有 manager_lock 的情况下做原子的“判断-占用”。
+        if flag:
+            if self._manager_lock is not None:
+                with self._manager_lock:
+                    if self.tensor.data.untyped_storage().size() > 0:
+                        self._released = False
+                        self.stat = "device"
+                        return
+            elif self.tensor.data.untyped_storage().size() > 0:
+                self._released = False
+                self.stat = "device"
+                return
+        
         self.stat = "h2d"
         self.h2d_event = event_pool.alloc()
         
         with torch.no_grad():
-            if flag and self.tensor.data.untyped_storage().size() == 0:
-                self.tensor.data.untyped_storage().resize_(self.storage_size)
-                self._released = False
+            if flag:
+                if self._manager_lock is not None:
+                    with self._manager_lock:
+                        if self.tensor.data.untyped_storage().size() == 0:
+                            self.tensor.data.untyped_storage().resize_(self.storage_size)
+                            self._released = False
+                elif self.tensor.data.untyped_storage().size() == 0:
+                    self.tensor.data.untyped_storage().resize_(self.storage_size)
+                    self._released = False
             
             backward_event = torch.npu.Event()
             backward_event.record()
@@ -136,7 +159,7 @@ class SwapTensorSSD:
     """
     def __init__(self, tensor: torch.Tensor, tensor_id: int,
                  module_name: str, tag: str, backend: NPUNVMEBackend,
-                 async_mode: bool = True):
+                 async_mode: bool = True, manager_lock=None):
         self.tensor = tensor
         self.tensor_id = tensor_id
         self.module_name = module_name
@@ -156,6 +179,7 @@ class SwapTensorSSD:
         self._s2d_future = None
         
         self._released = False
+        self._manager_lock = manager_lock
     
     def launch_d2s(self, prefetch_stream: torch.npu.Stream, event_pool):
         """启动 D2S (NPU -> SSD) 迁移。async 模式下立即返回。"""
@@ -198,12 +222,32 @@ class SwapTensorSSD:
         if self.stat != "ssd":
             return
         
+        # 延迟释放场景：原 NPU 向量还没被释放，直接跳过预取。
+        # 与 launch_h2d 一致，加锁防止 emergency_release 在判断和状态更新之间释放 storage。
+        if flag:
+            if self._manager_lock is not None:
+                with self._manager_lock:
+                    if self.tensor.data.untyped_storage().size() > 0:
+                        self._released = False
+                        self.stat = "device"
+                        return
+            elif self.tensor.data.untyped_storage().size() > 0:
+                self._released = False
+                self.stat = "device"
+                return
+        
         self.stat = "s2d"
         
         with torch.no_grad():
-            if flag and self.tensor.data.untyped_storage().size() == 0:
-                self.tensor.data.untyped_storage().resize_(self.storage_size)
-                self._released = False
+            if flag:
+                if self._manager_lock is not None:
+                    with self._manager_lock:
+                        if self.tensor.data.untyped_storage().size() == 0:
+                            self.tensor.data.untyped_storage().resize_(self.storage_size)
+                            self._released = False
+                elif self.tensor.data.untyped_storage().size() == 0:
+                    self.tensor.data.untyped_storage().resize_(self.storage_size)
+                    self._released = False
             
             if self.async_mode:
                 # resize_ 在当前计算流执行；用 event 保证后台线程读 SSD 前 storage 已分配好。
@@ -260,13 +304,19 @@ class EventPool:
 class SwapManager:
     """
     管理所有 tensor 的 swap 操作，同时支持 NPU<->CPU 和 NPU<->SSD 两条路径。
+    
+    新增 lazy release 机制：
+    - wait_d2h / wait_d2s 完成时不立即 resize(0) 释放显存，而是把 tensor 加入 _lazy_release_pool
+    - OOM 发生时，从池中挑选 size 最接近需求（或无提示时最大）的 tensor 进行 resize 释放
+    - 通过延迟释放减少 PyTorch allocator 因小块空闲块分散而产生的碎片
     """
     def __init__(self, device: int = 0, buffer_count: int = 64,
                  enable_logging: bool = False,
                  nvme_backend: NPUNVMEBackend = None,
                  num_events: int = None,
                  verbose: bool = None,
-                 ssd_async_mode: bool = True):
+                 ssd_async_mode: bool = True,
+                 lazy_release: bool = False):
         # Backward compatibility with older callers that used num_events / verbose.
         if num_events is not None:
             buffer_count = num_events
@@ -277,6 +327,7 @@ class SwapManager:
         self.enable_logging = enable_logging
         self.nvme_backend = nvme_backend
         self.ssd_async_mode = ssd_async_mode
+        self.lazy_release = lazy_release
         
         with torch.npu.device(device):
             self.prefetch_stream = torch.npu.Stream(device=device)
@@ -287,6 +338,10 @@ class SwapManager:
         self._swap_tensors_ssd = {}
         self._lock = threading.Lock()
         
+        # 延迟释放池：每个元素是 dict，包含 tensor 引用、字节数、id、状态标记
+        self._lazy_release_pool = []
+        self._lazy_released_bytes = 0
+        
         self._stats = {
             "d2h_launched": 0,
             "d2h_released": 0,
@@ -296,11 +351,14 @@ class SwapManager:
             "d2s_released": 0,
             "s2d_launched": 0,
             "s2d_waited": 0,
+            "lazy_deferred": 0,
+            "lazy_emergency_released": 0,
         }
         
         if self.enable_logging:
             backend_info = "with NVMe" if nvme_backend else "CPU only"
-            print(f"[SWAP] Initialized on device {device}, buffer_count={buffer_count}, {backend_info}")
+            print(f"[SWAP] Initialized on device {device}, buffer_count={buffer_count}, {backend_info}, "
+                  f"lazy_release={lazy_release}")
     
     def create_swap_tensor(self, tensor: torch.Tensor, tensor_id: int,
                            module_name: str, tag: str):
@@ -318,7 +376,7 @@ class SwapManager:
                     except:
                         pass
         
-        swap_tensor = SwapTensor(tensor, tensor_id, module_name, tag)
+        swap_tensor = SwapTensor(tensor, tensor_id, module_name, tag, manager_lock=self._lock)
         
         with self._lock:
             self._swap_tensors[tensor_id] = swap_tensor
@@ -357,7 +415,7 @@ class SwapManager:
         
         swap_tensor = SwapTensorSSD(
             tensor, tensor_id, module_name, tag, self.nvme_backend,
-            async_mode=async_mode
+            async_mode=async_mode, manager_lock=self._lock
         )
         
         with self._lock:
@@ -437,6 +495,9 @@ class SwapManager:
             
             self._swap_tensors.clear()
             self._swap_tensors_ssd.clear()
+            # batch 结束清空延迟释放池（避免跨 batch 持续占用显存）
+            self._lazy_release_pool.clear()
+            self._lazy_released_bytes = 0
         
         if self.enable_logging:
             stats = self.get_stats()
@@ -456,3 +517,126 @@ class SwapManager:
         """获取特定状态的 SwapTensorSSD 列表"""
         with self._lock:
             return [st for st in self._swap_tensors_ssd.values() if st.stat == state]
+    
+    # ------------------------------------------------------------------
+    # 延迟释放（Lazy Release）相关方法
+    # ------------------------------------------------------------------
+    def defer_release(self, swap_tensor):
+        """
+        把已经 offload 到 host/ssd 的 tensor 加入延迟释放池，不立即 resize(0)。
+        调用前必须保证 wait_d2h / wait_d2s 已完成且 storage 仍持有 NPU 显存。
+        """
+        if swap_tensor is None or swap_tensor._released:
+            return
+        if swap_tensor.stat not in ("host", "ssd"):
+            return
+        
+        storage_size = swap_tensor.storage_size * swap_tensor.tensor.element_size()
+        entry = {
+            "tensor": swap_tensor.tensor,
+            "swap_tensor": swap_tensor,
+            "bytes": storage_size,
+            "tensor_id": swap_tensor.tensor_id,
+            "state": swap_tensor.stat,
+        }
+        
+        with self._lock:
+            self._lazy_release_pool.append(entry)
+            self._lazy_released_bytes += storage_size
+            self._stats["lazy_deferred"] += 1
+        
+        if self.enable_logging:
+            print(f"[LAZY] Deferred tensor {swap_tensor.tensor_id}, "
+                  f"size={storage_size/1024**2:.2f} MB, stat={swap_tensor.stat}")
+    
+    def _do_resize_zero(self, entry):
+        """真正执行 resize_(0) 释放一个延迟释放池中的条目"""
+        tensor = entry["tensor"]
+        swap_tensor = entry["swap_tensor"]
+        try:
+            with torch.no_grad():
+                storage = tensor.data.untyped_storage()
+                if storage.size() > 0:
+                    storage.resize_(0)
+                    swap_tensor._released = True
+                    return entry["bytes"]
+        except Exception as e:
+            if self.enable_logging:
+                print(f"[LAZY-WARN] Failed to release tensor {entry['tensor_id']}: {e}")
+        return 0
+    
+    def emergency_release(self, required_size: int = None) -> int:
+        """
+        OOM 应急释放：从延迟释放池中挑选最佳候选并 resize_(0)。
+        
+        - 如果给出 required_size（字节），优先挑选 bytes 最接近的条目（绝对差最小）。
+        - 未给出 required_size 时，优先释放最大的条目，成功率最高。
+        - 返回实际释放的字节数。
+        """
+        with self._lock:
+            pool = self._lazy_release_pool
+            if not pool:
+                return 0
+            
+            # 过滤掉已经释放或状态异常的条目
+            valid = [e for e in pool
+                     if not e["swap_tensor"]._released
+                     and e["swap_tensor"].stat in ("host", "ssd")
+                     and e["tensor"].data.untyped_storage().size() > 0]
+            
+            if not valid:
+                self._lazy_release_pool = []
+                return 0
+            
+            if required_size is not None and required_size > 0:
+                candidate = min(valid, key=lambda e: abs(e["bytes"] - required_size))
+            else:
+                candidate = max(valid, key=lambda e: e["bytes"])
+            
+            pool.remove(candidate)
+            self._lazy_released_bytes -= candidate["bytes"]
+        
+        freed = self._do_resize_zero(candidate)
+        self._stats["lazy_emergency_released"] += 1
+        
+        if self.enable_logging:
+            print(f"[LAZY-OOM] Emergency released tensor {candidate['tensor_id']}, "
+                  f"freed={freed/1024**2:.2f} MB, required={required_size/1024**2 if required_size else None} MB")
+        
+        return freed
+    
+    def emergency_release_until(self, required_size: int) -> int:
+        """持续释放直到累计释放量 >= required_size 或池子为空"""
+        total_freed = 0
+        while total_freed < required_size and self._lazy_release_pool:
+            freed = self.emergency_release(required_size - total_freed)
+            if freed == 0:
+                break
+            total_freed += freed
+        return total_freed
+    
+    def flush_lazy_release_pool(self):
+        """清空延迟释放池（例如 batch 结束时调用，避免跨 batch 持有显存）"""
+        total = 0
+        with self._lock:
+            pool = self._lazy_release_pool
+            self._lazy_release_pool = []
+        
+        for entry in pool:
+            total += self._do_resize_zero(entry)
+        
+        self._lazy_released_bytes = 0
+        if self.enable_logging and total > 0:
+            print(f"[LAZY] Flush pool, total freed={total/1024**2:.2f} MB")
+        return total
+    
+    def get_lazy_release_stats(self) -> dict:
+        """获取延迟释放池统计"""
+        with self._lock:
+            return {
+                "pool_size": len(self._lazy_release_pool),
+                "deferred_bytes": self._lazy_released_bytes,
+                "deferred_mb": round(self._lazy_released_bytes / 1024**2, 2),
+                "lazy_deferred": self._stats["lazy_deferred"],
+                "lazy_emergency_released": self._stats["lazy_emergency_released"],
+            }

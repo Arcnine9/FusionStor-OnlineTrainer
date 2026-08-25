@@ -412,12 +412,24 @@ class HookManager:
         if swap_tensor.stat == "d2h":
             if self.debug:
                 print(f"[HOOK-DEBUG] {module_name}: [{direction}] waiting for D2H of tensor {tensor_id} (wait={need_wait}, resize={do_resize})...", flush=True)
-            swap_tensor.wait_d2h_and_release(
-                self.swap_manager.prefetch_stream,
-                self.swap_manager.event_pool,
-                need_wait,
-                do_resize
-            )
+            
+            # 开启 lazy_release 且允许 resize 时：先完成 wait 但不 resize，再加入延迟释放池
+            if self.swap_manager.lazy_release and do_resize:
+                swap_tensor.wait_d2h_and_release(
+                    self.swap_manager.prefetch_stream,
+                    self.swap_manager.event_pool,
+                    need_wait,
+                    do_resize=False
+                )
+                self.swap_manager.defer_release(swap_tensor)
+            else:
+                swap_tensor.wait_d2h_and_release(
+                    self.swap_manager.prefetch_stream,
+                    self.swap_manager.event_pool,
+                    need_wait,
+                    do_resize
+                )
+            
             if self.debug:
                 print(f"[HOOK-DEBUG] {module_name}: tensor {tensor_id} released", flush=True)
             if do_resize:
@@ -437,12 +449,24 @@ class HookManager:
         if swap_tensor.stat == "d2s":
             if self.debug:
                 print(f"[HOOK-DEBUG] {module_name}: [{direction}] waiting for D2S of tensor {tensor_id} (wait={need_wait}, resize={do_resize})...", flush=True)
-            swap_tensor.wait_d2s_and_release(
-                self.swap_manager.prefetch_stream,
-                self.swap_manager.event_pool,
-                need_wait,
-                do_resize
-            )
+            
+            # 开启 lazy_release 且允许 resize 时：先完成 wait 但不 resize，再加入延迟释放池
+            if self.swap_manager.lazy_release and do_resize:
+                swap_tensor.wait_d2s_and_release(
+                    self.swap_manager.prefetch_stream,
+                    self.swap_manager.event_pool,
+                    need_wait,
+                    do_resize=False
+                )
+                self.swap_manager.defer_release(swap_tensor)
+            else:
+                swap_tensor.wait_d2s_and_release(
+                    self.swap_manager.prefetch_stream,
+                    self.swap_manager.event_pool,
+                    need_wait,
+                    do_resize
+                )
+            
             if self.debug:
                 print(f"[HOOK-DEBUG] {module_name}: tensor {tensor_id} released", flush=True)
             if do_resize:
