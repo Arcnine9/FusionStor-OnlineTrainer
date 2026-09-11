@@ -7,7 +7,7 @@ class_path: /models/DNN_data/classes.txt
 width: 299
 height: 299
 train:
-  epoch: 1
+  epoch: 2
   pre_epoch: 0
   batch_size: 512
   lr: 0.001
@@ -21,8 +21,8 @@ train:
   hook_verbose: False
   enable_vector_transfer: True
   prefetch_config: data/Inception/prefetch_b512_h299_w299_UNLIMITED.config
-  memory_fraction: 1.0  # 54GB / 64GB，与离线分析目标一致
-
+  memory_fraction: 0.85  # 54GB / 64GB，与离线分析目标一致
+  vmm_allocator: True       # 启用 VMM allocator（2MB 物理 chunk + 重映射抗碎片） 
 test:
   model_path: /models/DNN_data/model
   is_gpu: True

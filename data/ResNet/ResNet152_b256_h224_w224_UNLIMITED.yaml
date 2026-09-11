@@ -7,7 +7,7 @@ class_path: /models/DNN_data/classes.txt
 width: 224
 height: 224
 train:
-  epoch: 5
+  epoch: 2
   pre_epoch: 0
   batch_size: 256
   lr: 0.001
@@ -21,8 +21,8 @@ train:
   hook_verbose: False
   enable_vector_transfer: True
   prefetch_config: data/ResNet/prefetch_b256_h224_w224_UNLIMITED.config
-  memory_fraction: 0.84375
-
+  memory_fraction: 0.75
+  vmm_allocator: True       # 启用 VMM allocator（2MB 物理 chunk + 重映射抗碎片） 
 test:
   model_path: /models/DNN_data/model
   is_gpu: True

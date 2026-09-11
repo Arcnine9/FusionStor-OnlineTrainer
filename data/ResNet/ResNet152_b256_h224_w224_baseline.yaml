@@ -19,7 +19,8 @@ train:
   prof_path: /models/DNN_data/prof
   hook_verbose: False
   enable_vector_transfer: False  # 关闭向量迁移
-  memory_fraction: 0.84375  # 54GB / 64GB，与离线分析目标一致
+  memory_fraction: 0.71  # 43GB / 64GB
+
 
 test:
   model_path: /models/DNN_data/model
