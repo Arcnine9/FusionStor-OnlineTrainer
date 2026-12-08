@@ -166,6 +166,22 @@ Hook 系统支持的模块类型：
 - `nn.MaxPool2d`, `nn.AdaptiveAvgPool2d`
 - FX 替换后的自定义模块：`ReLU`, `Add`, `Cat`, `AvgPool2d`, `MaxPool2d`
 
+### L2 自适应 NPU-CPU 迁移
+
+L2 由 OfflineReducer 的 `migration_policy L2` 生成，在零等待迁移不足时，按显存
+收益/同步等待比选择额外候选，并受 `extra_wait_budget_ratio` 总预算约束。算法与
+输出说明见 `../OfflineReducer/docs/L2_ADAPTIVE.md`。
+
+仓库提供 InceptionV3 batch=128 的示例：
+
+```bash
+python train.py --config data/Inception/InceptionV3_b128_h299_w299_L2.yaml
+```
+
+该示例默认只跑 3 个训练 batch，并通过 `step_metrics_path` 输出 Event 耗时和
+peak allocated/reserved。正式训练时删除 `max_train_batches`、
+`max_test_batches`、`step_metrics_path` 三项即可。
+
 ---
 
 ## Pre-Profiling（层时间预采样）

@@ -15,6 +15,7 @@ monitor_logs/
 *.log
 mem_trace.jsonl
 fusion_result.json
+test_results_l2/
 
 # VMM allocator build artifacts (rebuild via csrc/npu_vmm_alloc/build.sh)
 csrc/npu_vmm_alloc/libnpu_vmm_alloc.so

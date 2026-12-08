@@ -5,7 +5,6 @@ pre_profiling.py
 
 import os
 import re
-import time
 import signal
 import sys
 import warnings
@@ -252,69 +251,74 @@ class PreProfiler:
             warnings.warn(f"Shape fix failed: {e}")
         return dummy_input
     
-    def _measure_forward_single(self, module: nn.Module, dummy_input, 
+    def _measure_forward_single(self, module: nn.Module, dummy_input,
                                num_runs: int, warmup: int) -> Tuple[float, float, List[float]]:
-        """测量单个模块的正向时间（微秒）。dummy_input 可以是单个 Tensor 或 tuple/list of Tensors（如 Add 层）"""
+        """用 NPU Event 测量纯前向时间（微秒），避免 host synchronize 开销进入样本。"""
         try:
             is_multi = isinstance(dummy_input, (tuple, list))
-            # Warmup
             for _ in range(warmup):
-                if is_multi:
-                    _ = module(*dummy_input)
-                else:
-                    _ = module(dummy_input)
+                _ = module(*dummy_input) if is_multi else module(dummy_input)
             self._synchronize()
-            
+
             times = []
+            start = torch.npu.Event(enable_timing=True)
+            end = torch.npu.Event(enable_timing=True)
             for _ in range(num_runs):
                 self._synchronize()
-                start = time.perf_counter()
-                if is_multi:
-                    _ = module(*dummy_input)
-                else:
-                    _ = module(dummy_input)
+                start.record()
+                _ = module(*dummy_input) if is_multi else module(dummy_input)
+                end.record()
                 self._synchronize()
-                end = time.perf_counter()
-                times.append((end - start) * 1e6)  # 转换为微秒
-            
+                times.append(start.elapsed_time(end) * 1000.0)
+
             mean = sum(times) / len(times)
             std = (sum((t - mean) ** 2 for t in times) / len(times)) ** 0.5 if len(times) > 1 else 0
             return mean, std, times
         except Exception as e:
             raise RuntimeError(f"Forward measurement failed: {e}")
     
-    def _measure_backward_single(self, module: nn.Module, dummy_input: torch.Tensor,
+    def _measure_backward_single(self, module: nn.Module, dummy_input,
                                   num_runs: int, warmup: int) -> Tuple[float, float, List[float]]:
-        """测量单个模块的反向时间（微秒）"""
-        has_params = any(p.requires_grad for p in module.parameters())
-        if not has_params:
-            return 0, 0, [0] * num_runs
-        
+        """测量纯反向时间；无参数层的 ReLU/Pool/Add 反向同样计入。"""
+        is_multi = isinstance(dummy_input, (tuple, list))
+
+        def make_inputs():
+            if is_multi:
+                return tuple(t.clone().requires_grad_(True) for t in dummy_input)
+            return dummy_input.clone().requires_grad_(True)
+
+        def forward(inputs):
+            return module(*inputs) if is_multi else module(inputs)
+
         try:
-            # Warmup
-            input_var = dummy_input.clone().requires_grad_(True)
-            output = module(input_var)
-            if output.requires_grad:
-                grad_output = torch.randn_like(output).to(self.device)
-                output.backward(grad_output)
+            for _ in range(warmup):
+                output = forward(make_inputs())
+                if output.requires_grad:
+                    output.backward(torch.randn_like(output))
             self._synchronize()
-            
+
             times = []
+            start = torch.npu.Event(enable_timing=True)
+            end = torch.npu.Event(enable_timing=True)
             for _ in range(num_runs):
-                input_var = dummy_input.clone().requires_grad_(True)
+                # 前向只用于建立本次 autograd 图，在计时区间外完成；
+                # grad_output 也提前生成，避免把 RNG 和 host 开销计入反向。
+                output = forward(make_inputs())
+                if not output.requires_grad:
+                    return 0, 0, [0] * num_runs
+                grad_output = torch.randn_like(output)
                 self._synchronize()
-                start = time.perf_counter()
-                output = module(input_var)
-                grad_output = torch.randn_like(output).to(self.device)
+                start.record()
                 output.backward(grad_output)
+                end.record()
                 self._synchronize()
-                end = time.perf_counter()
-                times.append((end - start) * 1e6)  # 转换为微秒
-            
+                times.append(start.elapsed_time(end) * 1000.0)
+
             mean = sum(times) / len(times)
             std = (sum((t - mean) ** 2 for t in times) / len(times)) ** 0.5 if len(times) > 1 else 0
             return mean, std, times
         except Exception as e:
+            warnings.warn(f"Backward measurement failed, keeping zero samples: {e}")
             return 0, 0, [0] * num_runs
     
     def run(self, num_runs: int = 5, warmup: int = 2, verbose: bool = False) -> Dict[int, ProfilingResult]:
@@ -443,22 +447,17 @@ class PreProfiler:
                 continue
             
             module_name, module, layer_info = mapping[hook_id]
-            
-            # 无参数模块（ReLU/MaxPool/Add/AvgPool等）反向时间为0，直接打印
-            if not any(p.requires_grad for p in module.parameters()):
-                self.results[hook_id].backward_time_mean = 0
-                self.results[hook_id].backward_time_std = 0
-                self.results[hook_id].backward_times = [0] * num_runs
-                print(f"[BWD] Hook {hook_id:3d}: {module_name[:40]:40s} ... ✓ 0.00us (no params)")
-                continue
-            
             module = module.to(self.device)
-            
-            # 重新创建输入
+
+            # 重新创建输入；多输入层与前向测量保持同一语义。
             dummy_input = self._create_dummy_input(layer_info)
             if dummy_input is None:
                 continue
             dummy_input = self._validate_and_fix_input(module, dummy_input)
+            if module.__class__.__name__ == 'Add' or layer_info.layer_type == 'Add':
+                dummy_input = (dummy_input, dummy_input.clone())
+            elif module.__class__.__name__ == 'Cat' or layer_info.layer_type == 'Concat':
+                dummy_input = (dummy_input, dummy_input.clone())
             
             print(f"[BWD] Hook {hook_id:3d}: {module_name[:40]:40s} ... ", end='', flush=True)
             
@@ -502,6 +501,7 @@ class PreProfiler:
         """详细格式（人眼可读）"""
         with open(output_path, 'w') as f:
             f.write(f"# Module Profiling Results (NPU:{self.device_id})\n")
+            f.write("# Timing semantics: backward_only_event_v2\n")
             f.write(f"# Total modules: {len(self.results)}\n")
             f.write(f"# Format: HookID | ModuleName | Type | FWD(us) | BWD(us) | Input | Output | Params\n")
             f.write("=" * 100 + "\n\n")
@@ -520,6 +520,7 @@ class PreProfiler:
         """精简格式（供C++解析）：hook_id|fwd_us|bwd_us|module|type"""
         with open(output_path, 'w') as f:
             f.write(f"# Hook Profiling Results (NPU:{self.device_id})\n")
+            f.write("# Timing semantics: backward_only_event_v2\n")
             f.write(f"# Format: hook_id|fwd_time_us|bwd_time_us|module_name|layer_type\n")
             f.write(f"# Total hooks: {len(self.results)}\n")
             f.write(f"# Note: Hook 1-{max(self.results.keys())} correspond to forward pass\n")

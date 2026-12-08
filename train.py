@@ -5,6 +5,7 @@ import os
 import signal
 import sys
 import argparse
+import json
 
 # os.environ['PYTORCH_NPU_ALLOC_CONF'] = 'max_split_size_mb:1024'
 
@@ -282,6 +283,16 @@ if args.mem_profile:
     mem_profiler.enable()
     print(f"[MEM-PROF] Batch 级显存分析已启用，日志: mem_trace.jsonl")
 
+# 可选逐步指标：用于 L0/L1/L2 的同阈值性能对照，不影响默认训练路径。
+step_metrics_path = config["train"].get("step_metrics_path")
+step_metrics_enabled = bool(step_metrics_path) and torch.npu.is_available()
+if step_metrics_enabled:
+    with open(step_metrics_path, "w", encoding="utf-8"):
+        pass
+    print(f"[STEP-METRICS] Writing JSONL to {step_metrics_path}")
+max_train_batches = config["train"].get("max_train_batches")
+max_test_batches = config["train"].get("max_test_batches")
+
 criterion = nn.CrossEntropyLoss()
 optimizer = torch.optim.SGD(net.parameters(), lr=0.1)
 
@@ -295,12 +306,19 @@ if __name__ == "__main__":
         net.train()
 
         for i, (inputs, labels) in enumerate(trainloader):
+            if max_train_batches is not None and i >= max_train_batches:
+                break
             # ★ 显存分析：batch 开始
             if mem_profiler is not None:
                 mem_profiler.start_batch()
 
             inputs = inputs.to(device)
             labels = labels.to(device)
+            if step_metrics_enabled:
+                torch.npu.reset_peak_memory_stats(device)
+                step_start_event = torch.npu.Event(enable_timing=True)
+                step_end_event = torch.npu.Event(enable_timing=True)
+                step_start_event.record()
 
             def train_core_step():
                 """一个 batch 的核心训练步骤，用于 OOM 重试保护"""
@@ -345,6 +363,8 @@ if __name__ == "__main__":
                 )
             else:
                 outputs, loss = train_core_step()
+            if step_metrics_enabled:
+                step_end_event.record()
 
             print(f"[DEBUG] Epoch {epoch+1}, Iter {i+1}/{len(trainloader)}, Loss: {loss.item():.4f}")
 
@@ -353,7 +373,24 @@ if __name__ == "__main__":
                 with torch.npu.device(device.index):
                     swap_manager.clear()
                     torch_npu.npu.synchronize()
-            
+
+            if step_metrics_enabled:
+                torch_npu.npu.synchronize()
+                mem_stats = torch.npu.memory_stats(device)
+                metric = {
+                    "epoch": epoch + 1,
+                    "iteration": i + 1,
+                    "step_time_ms": step_start_event.elapsed_time(step_end_event),
+                    "loss": loss.item(),
+                    "peak_allocated_mb": mem_stats["allocated_bytes.all.peak"] / 1024**2,
+                    "peak_reserved_mb": mem_stats["reserved_bytes.all.peak"] / 1024**2,
+                    "swap_stats": swap_manager.get_stats() if swap_manager is not None else {},
+                }
+                with open(step_metrics_path, "a", encoding="utf-8") as f:
+                    f.write(json.dumps(metric) + "\n")
+                print(f"[STEP-METRIC] iter={i+1} time_ms={metric['step_time_ms']:.3f} "
+                      f"peak_reserved_mb={metric['peak_reserved_mb']:.1f}")
+
             # ★ 显存采样：batch 结束（clear 后）
             if mem_profiler is not None:
                 mem_profiler.end_batch(swap_manager)
@@ -378,7 +415,9 @@ if __name__ == "__main__":
         correct = 0
         total = 0
         with torch.no_grad():
-            for images, labels in testloader:
+            for test_i, (images, labels) in enumerate(testloader):
+                if max_test_batches is not None and test_i >= max_test_batches:
+                    break
                 images = images.to(device)
                 labels = labels.to(device)
                 outputs = net(images)
@@ -386,7 +425,7 @@ if __name__ == "__main__":
                 total += labels.size(0)
                 correct += (predicted == labels).sum().item()
 
-        acc = 100. * correct / total
+        acc = 100. * correct / total if total else 0.0
         print(f"Test Acc: {acc:.3f}%")
 
         torch.save(

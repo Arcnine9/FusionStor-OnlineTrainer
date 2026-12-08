@@ -207,3 +207,10 @@ ModuleNotFoundError: No module named 'torch'
 ├── install/bin/npu_nvme_api_test            # C 层回归测试
 └── build_out/ -> install/                   # 兼容性符号链接
 ```
+
+## 7. L2 自适应迁移与采样拟合（2026-12）
+
+- OfflineReducer 新增 `migration_policy L2`（别名 `ADAPTIVE`）：L0 零等待候选优先，剩余显存压力按显存收益/同步等待比选择候选，累计等待受 `extra_wait_budget_ratio` 约束。L2 当前只走 NPU-CPU，不生成 SSD 事件。详见 `OfflineReducer/docs/L2_ADAPTIVE.md`。
+- `pre_profiling_v2.py` 已改为 NPU Event 计时，输出标记 `backward_only_event_v2`。反向样本不再包含前向，无参数层也必须实测反向；不要把旧版零反向样本与新版混用。
+- `pre_profiling/timing_fit.py` 提供 median/MAD 拟合、旧版反向前向扣除及整步 forward/backward 时间校准。拟合后的 hook 文件可直接交给 OfflineReducer。
+- `train.py` 支持 `train.max_train_batches` / `max_test_batches` 做限量验证；设置 `train.step_metrics_path` 后输出逐步 JSONL（Event 计时、peak allocated/reserved、swap 统计），用于同阈值 L0/L1/L2 性能对照。

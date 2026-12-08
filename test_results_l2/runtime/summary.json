@@ -1,0 +1,71 @@
+{
+  "model": "InceptionV3",
+  "batch_size": 128,
+  "input": [
+    299,
+    299
+  ],
+  "memory_fraction": 0.21875,
+  "warmup_excluded_batches": 1,
+  "results": {
+    "AscendHook": {
+      "batches": 6,
+      "steady_median_ms": 336.9918518066406,
+      "steady_mean_ms": 351.9587646484375,
+      "peak_reserved_mb": 13522.0,
+      "peak_allocated_mb": 12882.94189453125,
+      "all_loss_finite": false,
+      "d2h_per_batch": 4.0,
+      "step_times_ms": [
+        336.9918518066406,
+        387.5197448730469,
+        401.811279296875,
+        327.66888427734375,
+        305.80206298828125
+      ]
+    },
+    "UNLIMITED": {
+      "batches": 6,
+      "steady_median_ms": 472.97491455078125,
+      "steady_mean_ms": 462.54680786132815,
+      "peak_reserved_mb": 12292.0,
+      "peak_allocated_mb": 11905.6455078125,
+      "all_loss_finite": true,
+      "d2h_per_batch": 24.0,
+      "step_times_ms": [
+        436.1221923828125,
+        475.5465087890625,
+        476.3150939941406,
+        472.97491455078125,
+        451.77532958984375
+      ]
+    },
+    "L2": {
+      "batches": 6,
+      "steady_median_ms": 383.3451232910156,
+      "steady_mean_ms": 388.315966796875,
+      "peak_reserved_mb": 12888.0,
+      "peak_allocated_mb": 12392.00439453125,
+      "all_loss_finite": true,
+      "d2h_per_batch": 3.0,
+      "step_times_ms": [
+        368.8024597167969,
+        383.3451232910156,
+        360.37078857421875,
+        432.5621337890625,
+        396.49932861328125
+      ]
+    }
+  },
+  "l2_speedup_vs_unlimited_median": 1.2338096556186613,
+  "bounded_stall_plan_smoke": {
+    "offline_target_gb": 10,
+    "runtime_memory_fraction": 0.24,
+    "batches": 3,
+    "steady_median_ms": 516.9919738769531,
+    "peak_reserved_mb": 13696.0,
+    "all_loss_finite": true,
+    "d2h_per_batch": 21.0,
+    "note": "14GB hard cap OOMed on batch 2; this aggressive 10GB-target plan needs a larger runtime cap and is a correctness smoke, not the 14GB comparison plan."
+  }
+}

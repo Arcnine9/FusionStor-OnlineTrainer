@@ -129,6 +129,34 @@ hook_id|fwd_time_us|bwd_time_us|module_name|layer_type
 ### `module_profiling.txt`（人眼可读）
 包含每层的前向/反向时间、标准差、输入/输出 shape、参数量等。
 
+当前版本的计时语义为 `backward_only_event_v2`：前向和反向均使用
+`torch.npu.Event`，反向区间只包含 `backward()`，不包含建立 autograd 图的前向、
+随机梯度生成或 host 同步。无参数层（ReLU/Pool/Add 等）的反向也会实际测量。
+
+### 时间样本拟合与整步校准
+
+`timing_fit.py` 可对原始样本做 median/MAD 异常值剔除，并可选地用真实训练的
+整步 profiler 时间校准各层时间总和：
+
+```bash
+python pre_profiling/timing_fit.py \
+    --hook-input pre_profiling/hook_profiling.txt \
+    --raw-input pre_profiling/module_profiling.txt \
+    --reference step_reference.json \
+    --output pre_profiling/hook_profiling_fitted.txt
+```
+
+`step_reference.json` 示例（两个键均可独立省略）：
+
+```json
+{"forward_time_us": 123456.0, "backward_time_us": 234567.0}
+```
+
+输出的 `hook_profiling_fitted.txt` 可直接作为 OfflineReducer 的
+`hook_profiling_file`，同时生成 `.fit.json` 报告缩放系数和剔除样本数。旧版
+`module_profiling.txt` 没有 `backward_only_event_v2` 标记，拟合器会先扣除其中的
+前向分量；旧数据仍建议重新采样，因为旧版无参数层反向被错误记为零。
+
 ## 注意事项
 
 ### 1. FX 转换（Add/ReLU 封装为 Module）
