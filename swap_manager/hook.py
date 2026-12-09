@@ -297,6 +297,10 @@ class HookManager:
             fwd_d2s = self.module_events_directional.get((name, "d2s", True), [])
             fwd_wait_d2h = self.module_events_directional.get((name, "wait_d2h", True), [])
             fwd_wait_d2s = self.module_events_directional.get((name, "wait_d2s", True), [])
+            fwd_h2d = self.module_events_directional.get((name, "h2d", True), [])
+            fwd_s2d = self.module_events_directional.get((name, "s2d", True), [])
+            fwd_wait_h2d = self.module_events_directional.get((name, "wait_h2d", True), [])
+            fwd_wait_s2d = self.module_events_directional.get((name, "wait_s2d", True), [])
             bwd_wait_d2h = self.module_events_directional.get((name, "wait_d2h", False), [])
             bwd_wait_d2s = self.module_events_directional.get((name, "wait_d2s", False), [])
             bwd_h2d = self.module_events_directional.get((name, "h2d", False), [])
@@ -336,8 +340,30 @@ class HookManager:
                 )
                 self._hooks.append(fwd_hook)
                 self._wrapped_modules.add(name)
-            
-            # 4. Backward wait_h2d / wait_s2d -> backward_hook
+
+            # 4. Forward h2d/s2d -> pre_forward_hook. 前向复用也需要恢复；
+            # 先注册 launch，再注册 wait，保证同一消费者前数据已就绪。
+            fwd_prefetch = fwd_h2d + fwd_s2d
+            if fwd_prefetch:
+                tids = [e.tensor_id for e in fwd_prefetch]
+                if self.verbose:
+                    print(f"[SETUP] {name}: FWD prefetch for tensors {tids}", flush=True)
+                pre_hook = module.register_forward_pre_hook(
+                    self._make_prefetch_hook(name, is_forward=True)
+                )
+                self._hooks.append(pre_hook)
+
+            fwd_wait_prefetch = fwd_wait_h2d + fwd_wait_s2d
+            if fwd_wait_prefetch:
+                tids = [e.tensor_id for e in fwd_wait_prefetch]
+                if self.verbose:
+                    print(f"[SETUP] {name}: FWD wait_prefetch for tensors {tids}", flush=True)
+                pre_hook = module.register_forward_pre_hook(
+                    self._make_wait_prefetch_hook(name, is_forward=True)
+                )
+                self._hooks.append(pre_hook)
+
+            # 5. Backward wait_h2d / wait_s2d -> backward_hook
             # NOTE: register_full_backward_hook fires in reverse registration order,
             # so register the wait hook *before* the prefetch hook to ensure
             # prefetch is launched before we wait on it.
@@ -634,20 +660,20 @@ class HookManager:
         with self.swap_manager._lock:
             self.swap_manager._stats["d2s_launched"] += 1
     
-    def _make_prefetch_hook(self, module_name: str):
-        """backward hook: 启动 H2D / S2D（不等待，wait 交给专门的 wait_prefetch hook）"""
-        def hook(module, grad_input, grad_output):
+    def _make_prefetch_hook(self, module_name: str, is_forward: bool = False):
+        """pre_forward/backward hook: 启动 H2D / S2D，wait 由专门 hook 处理"""
+        def hook(module, *args):
             # CPU 路径
-            h2d_events = self.module_events_directional.get((module_name, "h2d", False), [])
+            h2d_events = self.module_events_directional.get((module_name, "h2d", is_forward), [])
             if h2d_events:
                 tensor_ids = [ev.tensor_id for ev in h2d_events]
                 if self.verbose:
                     print(f"[HOOK] {module_name}: h2d for tensors {tensor_ids}", flush=True)
                 for tensor_id in tensor_ids:
                     self._launch_h2d(tensor_id, module_name)
-            
+
             # SSD 路径
-            s2d_events = self.module_events_directional.get((module_name, "s2d", False), [])
+            s2d_events = self.module_events_directional.get((module_name, "s2d", is_forward), [])
             if s2d_events:
                 tensor_ids = [ev.tensor_id for ev in s2d_events]
                 if self.verbose:
@@ -657,20 +683,20 @@ class HookManager:
         
         return hook
     
-    def _make_wait_prefetch_hook(self, module_name: str):
-        """backward hook: 等待 H2D / S2D 完成"""
-        def hook(module, grad_input, grad_output):
+    def _make_wait_prefetch_hook(self, module_name: str, is_forward: bool = False):
+        """pre_forward/backward hook: 等待 H2D / S2D 完成"""
+        def hook(module, *args):
             # CPU 路径
-            wait_h2d_events = self.module_events_directional.get((module_name, "wait_h2d", False), [])
+            wait_h2d_events = self.module_events_directional.get((module_name, "wait_h2d", is_forward), [])
             if wait_h2d_events:
                 tensor_ids = [ev.tensor_id for ev in wait_h2d_events]
                 if self.verbose:
                     print(f"[HOOK] {module_name}: wait_h2d for tensors {tensor_ids}", flush=True)
                 for tensor_id in tensor_ids:
                     self._wait_h2d(tensor_id, module_name)
-            
+
             # SSD 路径
-            wait_s2d_events = self.module_events_directional.get((module_name, "wait_s2d", False), [])
+            wait_s2d_events = self.module_events_directional.get((module_name, "wait_s2d", is_forward), [])
             if wait_s2d_events:
                 tensor_ids = [ev.tensor_id for ev in wait_s2d_events]
                 if self.verbose:

@@ -1,0 +1,33 @@
+# L0 AscendHook 修复版：tensor379 的 H2D 必须在反向 hook 发起
+net: InceptionV3
+class_path: /models/DNN_data/classes.txt
+width: 299
+height: 299
+device_id: 0
+train:
+  epoch: 1
+  pre_epoch: 0
+  batch_size: 128
+  lr: 0.001
+  train_data: /models/DNN_data
+  test_data: /models/DNN_data
+  is_gpu: True
+  num_workers: 8
+  out_model_path: /models/DNN_data/model
+  rotating: False
+  prof_path: /models/DNN_data/prof
+  hook_verbose: False
+  enable_vector_transfer: True
+  prefetch_config: data/Inception/prefetch_b128_h299_w299_AscendHook.config
+  memory_fraction: 0.225
+  vmm_allocator: True
+  parallel_transfer_streams: false
+  async_release: true
+  cache_host_buffers: true
+  # L0 数值回归配置；正式训练删除这三项
+  max_train_batches: 6
+  max_test_batches: 1
+  step_metrics_path: test_results_l2/optimized/AscendHook_fixed_0.225.jsonl
+test:
+  model_path: /models/DNN_data/model
+  is_gpu: True

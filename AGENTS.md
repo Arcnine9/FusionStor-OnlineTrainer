@@ -224,3 +224,12 @@ ModuleNotFoundError: No module named 'torch'
 - `parallel_transfer_streams=True` 的 D2H/H2D 双流在复杂 L2 计划中出现过首批次挂起，且 L1 性能回退，因此默认 false，仅保留实验开关。
 - Hook 的 SSD 归属预计算；probe 输入尺寸来自 config，不再固定 299×299。离线 tensor_id 与 Python `id(tensor)` 不可直接比较，输入归属通过当前 SwapTensor 对象判断。
 - `tests/test_swap_manager_runtime.py` 覆盖 manager 接口、异步释放、buffer 复用、梯度和输入 id 映射。
+
+## 9. L0 tensor379 NaN 根因与修复（2026-12）
+
+- 现象：InceptionV3 batch=128 的 L0 在第二个训练 batch 出现 NaN，D2H 每轮 4 次但 H2D 只有 3 次。删除 tensor379 的事件后数值恢复，证明问题不是训练数值不稳定。
+- 根因：tensor379 是 `cat_cat_1` 的 Concat 输出。旧离线计划把它的 H2D 放在 **FWD hook 252**，而运行时当时只注册 BWD 预取，导致 tensor379 在 FWD 被释放后始终未恢复，反向读到空 storage。
+- OfflineReducer：`clamp_prefetch_to_backward()` 要求反向消费者的 `original_prefetch_index >= N+2`（实际 H2D 时间为 `original_prefetch_index-1`，因此落在 BWD 的 N+1 起）；二次预取回移也使用同一下界。修复后 tensor379 的 H2D 从 FWD 252 改为 **BWD 314**。
+- OnlineTrainer：FWD 复用也是合法场景，不能一律拒绝。新增 FWD pre-forward H2D/S2D launch + wait 注册，pre hook 签名使用 `*args` 兼容 forward/backward；launch 先于 wait。BWD 顺序保持原样。
+- 回归：`OfflineReducer/tests/test_l0_prefetch_direction.py` 检查所有预取方向和 tensor379；`OnlineTrainer/tests/test_prefetch_direction.py` 实际执行 FWD H2D 并检查 launch/wait 统计。
+- 验证配置：`data/Inception/InceptionV3_b128_h299_w299_AscendHook.yaml`。0.225 下六批次 loss 全部有限、每轮 D2H/H2D 均为 4 次；0.22 在第六批 OOM，不再出现 NaN。

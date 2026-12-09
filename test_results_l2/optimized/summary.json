@@ -9,26 +9,27 @@
   "results": {
     "UNLIMITED": {
       "baseline_median_ms": 472.97491455078125,
-      "optimized_median_ms": 413.5304870605469,
+      "optimized_median_ms": 452.25860595703125,
       "baseline_mean_ms": 462.54680786132815,
-      "optimized_mean_ms": 418.92628173828126,
-      "median_speedup": 1.1437485973834158,
+      "optimized_mean_ms": 450.9206176757813,
+      "median_speedup": 1.0458063336349608,
       "baseline_peak_reserved_mb": 12292.0,
-      "optimized_peak_reserved_mb": 12292.0,
+      "optimized_peak_reserved_mb": 12484.0,
       "optimized_all_loss_finite": true,
       "optimized_step_times_ms": [
-        413.5304870605469,
-        450.9222106933594,
-        431.8703308105469,
-        401.2143859863281,
-        397.093994140625
+        452.25860595703125,
+        470.5691223144531,
+        432.7452697753906,
+        434.0218505859375,
+        465.00823974609375
       ],
       "host_buffer_pool": {
         "cached_buffers": 21,
         "cached_bytes": 3556933632,
         "hits": 105,
         "misses": 39
-      }
+      },
+      "schedule_note": "Regenerated with backward clamp; FWD-reuse H2D remains supported."
     },
     "L2": {
       "baseline_median_ms": 383.3451232910156,
@@ -67,7 +68,18 @@
     }
   },
   "known_issues": {
-    "AscendHook": "\u4f18\u5316\u540e\u4ecd\u5728\u7b2c2\u4e2a\u8bad\u7ec3batch\u51fa\u73b0NaN\uff1b\u672a\u7eb3\u5165\u6709\u6548\u6027\u80fd\u5bf9\u6bd4\uff0c\u9700\u8981\u5355\u72ec\u68c0\u67e5L0\u4e8b\u4ef6\u8ba1\u5212/\u5f20\u91cf\u6620\u5c04\u3002",
     "parallel_transfer_streams": "\u590d\u6742\u8ba1\u5212\u51fa\u73b0\u6302\u8d77\u4e14L1\u56de\u9000\uff0c\u9ed8\u8ba4\u5173\u95ed\u3002"
+  },
+  "l0_tensor379_fix": {
+    "root_cause": "H2D was emitted at FWD hook 252 and never restored tensor379",
+    "fix": "Clamp backward prefetch and support FWD-reuse prefetch explicitly",
+    "all_loss_finite": true,
+    "median_ms": 340.034912109375,
+    "mean_ms": 346.52317504882814,
+    "peak_reserved_mb": 13792.0,
+    "passed_fraction": 0.225,
+    "failed_fraction": 0.22,
+    "d2h_per_batch": 4.0,
+    "h2d_per_batch": 4.0
   }
 }
