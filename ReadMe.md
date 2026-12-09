@@ -166,6 +166,21 @@ Hook 系统支持的模块类型：
 - `nn.MaxPool2d`, `nn.AdaptiveAvgPool2d`
 - FX 替换后的自定义模块：`ReLU`, `Add`, `Cat`, `AvgPool2d`, `MaxPool2d`
 
+### 迁移运行时优化
+
+SwapManager 提供跨 batch pinned buffer 池、独立 release worker，以及
+`launch_d2h / wait_d2h_and_release / launch_h2d / wait_h2d_finished` 公共接口。
+CPU D2H 会先等待 producer event；storage 释放在 worker 中等待 event 后执行，
+H2D 和 batch clear 会按 tensor 等待释放完成。buffer 只在传输流同步后回收复用。
+
+```yaml
+train:
+  parallel_transfer_streams: false # 默认单流；双流仅作实验开关，复杂计划可能挂起
+  async_release: true              # release worker 异步等待 D2H 并释放 storage
+  cache_host_buffers: true         # 复用 pinned buffer
+  host_cache_gb: 8.0               # 主机缓存上限，不影响 NPU 显存硬帽
+```
+
 ### L2 自适应 NPU-CPU 迁移
 
 L2 由 OfflineReducer 的 `migration_policy L2` 生成，在零等待迁移不足时，按显存

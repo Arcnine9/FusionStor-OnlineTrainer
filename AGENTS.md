@@ -214,3 +214,13 @@ ModuleNotFoundError: No module named 'torch'
 - `pre_profiling_v2.py` 已改为 NPU Event 计时，输出标记 `backward_only_event_v2`。反向样本不再包含前向，无参数层也必须实测反向；不要把旧版零反向样本与新版混用。
 - `pre_profiling/timing_fit.py` 提供 median/MAD 拟合、旧版反向前向扣除及整步 forward/backward 时间校准。拟合后的 hook 文件可直接交给 OfflineReducer。
 - `train.py` 支持 `train.max_train_batches` / `max_test_batches` 做限量验证；设置 `train.step_metrics_path` 后输出逐步 JSONL（Event 计时、peak allocated/reserved、swap 统计），用于同阈值 L0/L1/L2 性能对照。
+
+## 8. 迁移运行时优化（2026-12 第二轮）
+
+- CPU 路径公共接口收敛到 `SwapManager.launch_d2h / wait_d2h_and_release / launch_h2d / wait_h2d_finished`，Hook 不再直接选择流或恢复 storage。旧版 SwapTensor 接口仍保留供测试兼容。
+- D2H 启动前记录 producer event，避免传输流读取尚未生成的输出。storage resize 必须在 D2H event 完成后执行；`current_stream.wait_event` 本身不能保证 host 侧 resize 安全。
+- 默认 `async_release=True`：单一 release worker 等待 event 并 resize，训练线程不阻塞；H2D 和 `clear()` 通过 per-tensor future 等待释放完成。不要在持 manager 锁时等待 future，worker 更新统计也需要该锁。
+- 默认 `cache_host_buffers=True`，pinned buffer 按 shape/dtype 跨 batch 复用；`clear()` 先等 release future 和传输流，再回收 buffer。池默认 8GB、每 key 最多 8 块。
+- `parallel_transfer_streams=True` 的 D2H/H2D 双流在复杂 L2 计划中出现过首批次挂起，且 L1 性能回退，因此默认 false，仅保留实验开关。
+- Hook 的 SSD 归属预计算；probe 输入尺寸来自 config，不再固定 299×299。离线 tensor_id 与 Python `id(tensor)` 不可直接比较，输入归属通过当前 SwapTensor 对象判断。
+- `tests/test_swap_manager_runtime.py` 覆盖 manager 接口、异步释放、buffer 复用、梯度和输入 id 映射。

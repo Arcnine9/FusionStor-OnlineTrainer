@@ -38,14 +38,15 @@ class HookManagerDebug:
     调试版本：使用同步等待确保数据一致性
     用于定位 NPU 内存错误的根本原因
     """
-    def __init__(self, swap_manager: SwapManager, event_file: str, 
+    def __init__(self, swap_manager: SwapManager, event_file: str,
                  model: nn.Module, debug: bool = True, verbose: bool = True,
-                 sync_mode: bool = False):
+                 sync_mode: bool = False, probe_input_shape=None):
         self.swap_manager = swap_manager
         self.model = model
         self.device = swap_manager.device
         self.verbose = verbose
         self.sync_mode = sync_mode  # 调试模式下忽略，始终同步
+        self.probe_input_shape = probe_input_shape or (2, 3, 299, 299)
         
         # 解析事件文件
         self.raw_events = self._load_events(event_file)
@@ -145,7 +146,7 @@ class HookManagerDebug:
         try:
             probe_time[0] = 0
             device = f"npu:{self.device}"
-            dummy_input = torch.randn(2, 3, 299, 299, device=device)
+            dummy_input = torch.randn(*self.probe_input_shape, device=device)
             output = self.model(dummy_input)
             if isinstance(output, tuple):
                 output = output[0]

@@ -243,7 +243,11 @@ if enable_vector_transfer:
         device=device.index,
         buffer_count=config["train"].get("buffer_count", 64),
         enable_logging=hook_verbose,
-        lazy_release=lazy_release
+        lazy_release=lazy_release,
+        parallel_streams=config["train"].get("parallel_transfer_streams", False),
+        cache_host_buffers=config["train"].get("cache_host_buffers", True),
+        host_cache_gb=config["train"].get("host_cache_gb", 8.0),
+        async_release=config["train"].get("async_release", True)
     )
     
     # 根据是否 debug 选择 HookManager 类型
@@ -257,7 +261,8 @@ if enable_vector_transfer:
         net,
         debug=args.debug,
         verbose=hook_verbose,
-        sync_mode=args.sync_mode
+        sync_mode=args.sync_mode,
+        probe_input_shape=(2, 3, config["height"], config["width"])
     )
     
     # 设置 hooks

@@ -50,15 +50,17 @@ class HookManager:
     - debug=True: 同步等待，详细日志，用于调试
     - debug=False: 异步迁移，最佳性能，用于生产
     """
-    def __init__(self, swap_manager: SwapManager, event_file: str, 
+    def __init__(self, swap_manager: SwapManager, event_file: str,
                  model: nn.Module, debug: bool = False, verbose: bool = False,
-                 sync_mode: bool = False):
+                 sync_mode: bool = False, probe_input_shape=None):
         self.swap_manager = swap_manager
         self.model = model
         self.device = swap_manager.device
         self.debug = debug
         self.verbose = verbose or debug
         self.sync_mode = sync_mode
+        self.probe_input_shape = probe_input_shape or (2, 3, 299, 299)
+        self._ssd_tensor_ids_by_module: Dict[str, Set[int]] = {}
         
         # Probe 阶段记录的分界点
         self.fwd_end_time: int = 0  # Forward 结束时间戳
@@ -212,7 +214,7 @@ class HookManager:
         try:
             probe_time[0] = 0
             device = f"npu:{self.device}"
-            dummy_input = torch.randn(2, 3, 299, 299, device=device)
+            dummy_input = torch.randn(*self.probe_input_shape, device=device)
             
             print(f"[PROBE] Running probe forward pass...", flush=True)
             output = self.model(dummy_input)
@@ -239,6 +241,8 @@ class HookManager:
     
     def _build_module_tensor_map(self):
         """建立 module_name -> [tensor_id] 映射（支持多个 tensor）"""
+        if not hasattr(self, "_ssd_tensor_ids_by_module"):
+            self._ssd_tensor_ids_by_module = {}
         for (module_name, event_type), events in self.module_events.items():
             if event_type in ["d2h", "d2s", "extract"]:
                 if module_name not in self._module_to_tensor_ids:
@@ -246,7 +250,13 @@ class HookManager:
                 for ev in events:
                     if ev.tensor_id not in self._module_to_tensor_ids[module_name]:
                         self._module_to_tensor_ids[module_name].append(ev.tensor_id)
-        
+
+        # SSD 归属在初始化时一次算好，避免每个 forward hook 重复扫描事件表。
+        for (module_name, event_type), events in self.module_events.items():
+            if event_type in ("d2s", "wait_d2s", "s2d", "wait_s2d"):
+                self._ssd_tensor_ids_by_module.setdefault(module_name, set()).update(
+                    ev.tensor_id for ev in events)
+
         if self.verbose:
             print(f"\n[HOOK] Module to tensor mapping:", flush=True)
             for mod, tids in sorted(self._module_to_tensor_ids.items()):
@@ -389,14 +399,15 @@ class HookManager:
             
             first_wait = True
             for tensor_id in tensor_ids:
-                do_resize = not (is_forward and tensor_id in input_tensor_ids)
+                is_current_input = is_forward and self._is_module_input(tensor_id, input_tensor_ids)
+                do_resize = not is_current_input
                 self._wait_offload_and_release(tensor_id, module_name, is_forward, first_wait, do_resize)
                 first_wait = False
-        
+
         return hook
-    
+
     def _collect_input_tensor_ids(self, inputs) -> Set[int]:
-        """从 inputs 中收集所有 tensor 的 id()"""
+        """从 inputs 中收集运行时 tensor 的 Python id。"""
         ids = set()
         if isinstance(inputs, torch.Tensor):
             ids.add(id(inputs))
@@ -404,6 +415,13 @@ class HookManager:
             for inp in inputs:
                 ids.update(self._collect_input_tensor_ids(inp))
         return ids
+
+    def _is_module_input(self, tensor_id: int, input_tensor_ids: Set[int]) -> bool:
+        """把离线 tensor_id 映射回当前运行时对象后再判断输入归属。"""
+        swap_tensor = self.swap_manager.get_swap_tensor(tensor_id)
+        if swap_tensor is None:
+            swap_tensor = self.swap_manager.get_swap_tensor_ssd(tensor_id)
+        return swap_tensor is not None and id(swap_tensor.tensor) in input_tensor_ids
     
     def _wait_d2h_and_release(self, tensor_id: int, module_name: str, is_forward: bool,
                               need_wait: bool = True, do_resize: bool = True):
@@ -416,29 +434,12 @@ class HookManager:
         if swap_tensor.stat == "d2h":
             if self.debug:
                 print(f"[HOOK-DEBUG] {module_name}: [{direction}] waiting for D2H of tensor {tensor_id} (wait={need_wait}, resize={do_resize})...", flush=True)
-            
-            # lazy_release 已停用（见 AGENTS.md §5.5）：保留代码以便后续参考，走立即释放路径
-            # if self.swap_manager.lazy_release and do_resize:
-            #     swap_tensor.wait_d2h_and_release(
-            #         self.swap_manager.prefetch_stream,
-            #         self.swap_manager.event_pool,
-            #         need_wait,
-            #         do_resize=False
-            #     )
-            #     self.swap_manager.defer_release(swap_tensor)
-            # else:
-            swap_tensor.wait_d2h_and_release(
-                self.swap_manager.prefetch_stream,
-                self.swap_manager.event_pool,
-                need_wait,
-                do_resize
-            )
-            
+
+            self.swap_manager.wait_d2h_and_release(
+                tensor_id, need_wait=need_wait, do_resize=do_resize)
+
             if self.debug:
                 print(f"[HOOK-DEBUG] {module_name}: tensor {tensor_id} released", flush=True)
-            if do_resize:
-                with self.swap_manager._lock:
-                    self.swap_manager._stats["d2h_released"] += 1
         elif self.debug and swap_tensor.stat == "host":
             print(f"[HOOK-DEBUG] {module_name}: tensor {tensor_id} already in host", flush=True)
     
@@ -501,12 +502,7 @@ class HookManager:
             # swap 无意义，白耗 D2H 带宽并残留 swap entries
             if not torch.is_grad_enabled():
                 return
-            # 预先收集该模块有哪些 tensor 走 SSD
-            ssd_tensor_ids = set()
-            for etype in ["d2s", "wait_d2s", "s2d", "wait_s2d"]:
-                for is_fwd in [True, False]:
-                    ssd_tensor_ids.update(ev.tensor_id for ev in
-                        self.module_events_directional.get((module_name, etype, is_fwd), []))
+            ssd_tensor_ids = getattr(self, "_ssd_tensor_ids_by_module", {}).get(module_name, set())
             
             # 1. 处理 extract 事件：在产生 tensor 的模块处捕获
             extract_events = self.module_events_directional.get((module_name, "extract", True), [])
@@ -601,17 +597,14 @@ class HookManager:
         if self.debug:
             print(f"[HOOK-DEBUG] {module_name}: d2h for tensor {tensor_id}", flush=True)
         
-        swap_tensor.launch_d2h(self.swap_manager.prefetch_stream, self.swap_manager.event_pool)
-        
+        self.swap_manager.launch_d2h(tensor_id)
+
         if self.sync_mode and swap_tensor.d2h_event is not None:
             torch.npu.current_stream().wait_event(swap_tensor.d2h_event)
-        
+
         if self.debug:
             torch.npu.synchronize()
             print(f"[HOOK-DEBUG] {module_name}: D2H launched for tensor {tensor_id}", flush=True)
-        
-        with self.swap_manager._lock:
-            self.swap_manager._stats["d2h_launched"] += 1
     
     def _launch_d2s(self, tensor_id: int, module_name: str):
         """启动 D2S 迁移（SSD 路径卸载，SwapTensorSSD 必须已存在）"""
@@ -703,36 +696,25 @@ class HookManager:
                 print(f"[HOOK] {module_name}: tensor {tensor_id} not found for h2d", flush=True)
             return
         
-        # 如果还在 D2H 状态，先强制完成并释放显存
-        if swap_tensor.stat == "d2h":
+        # Manager 会在必要时先完成 D2H，再恢复 storage 并选择 H2D 流。
+        if swap_tensor.stat == "d2h" and self.verbose:
+            print(f"[HOOK] {module_name}: tensor {tensor_id} still in d2h, manager will force wait...", flush=True)
+
+        if swap_tensor.stat not in ("d2h", "host"):
             if self.verbose:
-                print(f"[HOOK] {module_name}: tensor {tensor_id} still in d2h, forcing wait...", flush=True)
-            swap_tensor.wait_d2h_and_release(self.swap_manager.prefetch_stream, self.swap_manager.event_pool, True)
-        
-        if swap_tensor.stat != "host":
-            if self.verbose:
-                print(f"[HOOK] {module_name}: tensor {tensor_id} not in host state ({swap_tensor.stat}), skip h2d", flush=True)
+                print(f"[HOOK] {module_name}: tensor {tensor_id} not in offloadable state ({swap_tensor.stat}), skip h2d", flush=True)
             return
-        
+
         if self.debug:
             print(f"[HOOK-DEBUG] {module_name}: launching H2D for tensor {tensor_id}...", flush=True)
-        
-        # 恢复显存（如果已释放）
-        with torch.no_grad():
-            if swap_tensor.tensor.data.untyped_storage().size() == 0:
-                swap_tensor.tensor.data.untyped_storage().resize_(swap_tensor.storage_size)
-                swap_tensor._released = False
-        
-        swap_tensor.launch_h2d(self.swap_manager.prefetch_stream, self.swap_manager.event_pool, flag=False)
-        
+
+        self.swap_manager.launch_h2d(tensor_id)
+
         if self.sync_mode:
-            swap_tensor.wait_h2d_finished(self.swap_manager.event_pool, need_wait=True)
-        
+            self.swap_manager.wait_h2d_finished(tensor_id, need_wait=True)
+
         if self.debug:
             print(f"[HOOK-DEBUG] {module_name}: H2D launched for tensor {tensor_id}", flush=True)
-        
-        with self.swap_manager._lock:
-            self.swap_manager._stats["h2d_launched"] += 1
     
     def _launch_s2d(self, tensor_id: int, module_name: str):
         """启动 S2D（SSD 路径预取）- 不等待，wait 由专门的 wait_s2d hook 处理"""
