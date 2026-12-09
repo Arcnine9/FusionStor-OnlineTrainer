@@ -396,7 +396,8 @@ class SwapManager:
                  parallel_streams: bool = False,
                  cache_host_buffers: bool = True,
                  host_cache_gb: float = 8.0,
-                 async_release: bool = True):
+                 async_release: bool = True,
+                 empty_cache_on_clear: bool = False):
         # Backward compatibility with older callers that used num_events / verbose.
         if num_events is not None:
             buffer_count = num_events
@@ -411,6 +412,7 @@ class SwapManager:
         self.parallel_streams = parallel_streams
         self.cache_host_buffers = cache_host_buffers
         self.async_release = async_release
+        self.empty_cache_on_clear = empty_cache_on_clear
         self._release_executor = ThreadPoolExecutor(max_workers=1) if async_release else None
         self.host_buffer_pool = (PinnedBufferPool(int(host_cache_gb * 1024**3))
                                  if cache_host_buffers else None)
@@ -439,6 +441,8 @@ class SwapManager:
             "h2d_launched": 0,
             "h2d_waited": 0,
             "h2d_bytes": 0,
+            "device_released": 0,
+            "device_release_bytes": 0,
             "d2s_launched": 0,
             "d2s_released": 0,
             "s2d_launched": 0,
@@ -610,6 +614,30 @@ class SwapManager:
             self._stats["h2d_bytes"] += swap_tensor.storage_size
         return True
 
+    def release_device(self, tensor_id: int) -> bool:
+        """在离线生命周期指定的末次消费后，立即释放已恢复的 NPU storage。"""
+        swap_tensor = self.get_swap_tensor(tensor_id)
+        if swap_tensor is None:
+            swap_tensor = self.get_swap_tensor_ssd(tensor_id)
+        if swap_tensor is None:
+            return False
+        if swap_tensor.stat == "h2d":
+            self.wait_h2d_finished(tensor_id, need_wait=True)
+        if swap_tensor.stat == "s2d":
+            self.wait_s2d_finished(tensor_id, need_wait=True)
+        if swap_tensor.stat != "device":
+            return False
+        with torch.no_grad():
+            storage = swap_tensor.tensor.data.untyped_storage()
+            if storage.size() > 0:
+                storage.resize_(0)
+        swap_tensor._released = True
+        swap_tensor.stat = "released"
+        with self._lock:
+            self._stats["device_released"] += 1
+            self._stats["device_release_bytes"] += swap_tensor.storage_size
+        return True
+
     def wait_h2d_finished(self, tensor_id: int, need_wait: bool = True):
         """等待 H2D 完成"""
         swap_tensor = self.get_swap_tensor(tensor_id)
@@ -687,7 +715,12 @@ class SwapManager:
             # batch 结束清空延迟释放池（避免跨 batch 持续占用显存）
             self._lazy_release_pool.clear()
             self._lazy_released_bytes = 0
-        
+
+        # VMM 默认常驻物理 chunk；按需在每个 batch 边界归还完全空闲的
+        # segment，避免 Reserved 随 batch 累积并触发硬帽 OOM。
+        if self.empty_cache_on_clear:
+            torch_npu.npu.empty_cache()
+
         if self.enable_logging:
             stats = self.get_stats()
             print(f"[SWAP] Batch complete. Stats: {stats}")

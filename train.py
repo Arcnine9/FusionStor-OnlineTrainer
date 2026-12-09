@@ -247,7 +247,8 @@ if enable_vector_transfer:
         parallel_streams=config["train"].get("parallel_transfer_streams", False),
         cache_host_buffers=config["train"].get("cache_host_buffers", True),
         host_cache_gb=config["train"].get("host_cache_gb", 8.0),
-        async_release=config["train"].get("async_release", True)
+        async_release=config["train"].get("async_release", True),
+        empty_cache_on_clear=config["train"].get("empty_cache_per_batch", False)
     )
     
     # 根据是否 debug 选择 HookManager 类型
@@ -322,6 +323,8 @@ if __name__ == "__main__":
             if step_metrics_enabled:
                 torch.npu.reset_peak_memory_stats(device)
                 step_start_event = torch.npu.Event(enable_timing=True)
+                step_forward_event = torch.npu.Event(enable_timing=True)
+                step_backward_event = torch.npu.Event(enable_timing=True)
                 step_end_event = torch.npu.Event(enable_timing=True)
                 step_start_event.record()
 
@@ -340,12 +343,16 @@ if __name__ == "__main__":
                     mem_profiler.record("fwd_peak", swap_manager)
                 
                 loss_local = criterion(outputs_local, labels)
-                
+                if step_metrics_enabled:
+                    step_forward_event.record()
+
                 # ★ 显存采样：forward 后（D2H 已启动）
                 if mem_profiler is not None:
                     mem_profiler.record("fwd_post", swap_manager)
-                
+
                 loss_local.backward()
+                if step_metrics_enabled:
+                    step_backward_event.record()
                 
                 # ★ 显存采样：backward 完成（H2D 已恢复）
                 if mem_profiler is not None:
@@ -386,6 +393,8 @@ if __name__ == "__main__":
                     "epoch": epoch + 1,
                     "iteration": i + 1,
                     "step_time_ms": step_start_event.elapsed_time(step_end_event),
+                    "forward_time_ms": step_start_event.elapsed_time(step_forward_event),
+                    "backward_time_ms": step_forward_event.elapsed_time(step_backward_event),
                     "loss": loss.item(),
                     "peak_allocated_mb": mem_stats["allocated_bytes.all.peak"] / 1024**2,
                     "peak_reserved_mb": mem_stats["reserved_bytes.all.peak"] / 1024**2,

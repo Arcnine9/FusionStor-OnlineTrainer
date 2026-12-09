@@ -233,3 +233,12 @@ ModuleNotFoundError: No module named 'torch'
 - OnlineTrainer：FWD 复用也是合法场景，不能一律拒绝。新增 FWD pre-forward H2D/S2D launch + wait 注册，pre hook 签名使用 `*args` 兼容 forward/backward；launch 先于 wait。BWD 顺序保持原样。
 - 回归：`OfflineReducer/tests/test_l0_prefetch_direction.py` 检查所有预取方向和 tensor379；`OnlineTrainer/tests/test_prefetch_direction.py` 实际执行 FWD H2D 并检查 launch/wait 统计。
 - 验证配置：`data/Inception/InceptionV3_b128_h299_w299_AscendHook.yaml`。0.225 下六批次 loss 全部有限、每轮 D2H/H2D 均为 4 次；0.22 在第六批 OOM，不再出现 NaN。
+
+## 10. 离线/运行显存对齐与末次释放（2026-12）
+
+- 离线 `GPU_resident_memory_estimation` 会在 tensor 死亡时扣减显存，但旧运行时把已恢复 tensor 保留到 batch clear，导致实际峰值偏离模型。现在 OfflineReducer 对实际迁移的 tensor 生成 `In_gpu -> Not_present` 的 release 事件，HookManager 在末次 backward 消费后调用 `SwapManager.release_device()`。
+- BWD hook 必须按 **launch → wait → release** 注册和触发。此前 wait 在 launch 前执行，等价于没有等待；`release_device()` 自身也会对 h2d/s2d 做兜底 wait。
+- 预取回移现在检查整个恢复区间加上 tensor 后的峰值，避免只检查首个 hook 而让 `mem_estimate.config` 过度乐观。
+- `empty_cache_per_batch=True` 可归还 VMM 完全空闲 segment，但 L0 实测会把中位耗时从约 340ms 拉到约 500ms，只适合诊断跨批次 Reserved 增长，默认关闭。首批 OOM 不能靠它解决。
+- 当前 InceptionV3 batch=128 实测：L0 在 0.21 通过（0.205 OOM），L1 在 0.20 通过（0.195 OOM），L2 在 0.21 通过（0.205 OOM）。L0 使用 13.5GB 离线目标、整步校准后的层时间和末次释放，稳定版本见 `data/Inception/InceptionV3_b128_h299_w299_AscendHook.yaml`。
+- `train.step_metrics_path` 现在包含 forward/backward 分项 Event 时间。`pre_profiling/export_step_reference.py` 可把稳态 batch 导出为 `timing_fit.py` 的 reference JSON；本次校准系数为 forward 0.8389、backward 0.6361，说明旧采样分别高估约 19% 和 57%。

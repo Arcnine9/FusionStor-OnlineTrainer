@@ -56,6 +56,32 @@ class PrefetchDirectionTest(unittest.TestCase):
             hooks.remove_hooks()
             manager.clear()
 
+    def test_last_backward_consumer_releases_storage(self):
+        torch.npu.set_device(0)
+        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as tmp:
+            events = Path(tmp) / "prefetch.config"
+            events.write_text(
+                "Issued Time: 1 Tensor: 1 From: Not_Known, To: In_gpu tag: output\n"
+                "Issued Time: 1 Tensor: 1 From: In_gpu, To: In_cpu tag: output\n"
+                "Issued Time: 2 Tensor: 1 From: In_cpu, To: In_cpu tag: output\n"
+                "Issued Time: 3 Tensor: 1 From: In_cpu, To: In_gpu tag: output\n"
+                "Issued Time: 3 Tensor: 1 From: In_gpu, To: In_gpu tag: output\n"
+                "Issued Time: 3 Tensor: 1 From: In_gpu, To: Not_present tag: output\n",
+                encoding="utf-8",
+            )
+            manager = SwapManager(device=0)
+            model = TinyModel().npu()
+            hooks = ProbeFreeHookManager(manager, str(events), model, verbose=True)
+            hooks.setup()
+            loss = model(torch.randn(2, 4, device="npu:0", requires_grad=True)).sum()
+            loss.backward()
+            swap_tensor = manager.get_swap_tensor(1)
+            self.assertEqual(swap_tensor.stat, "released")
+            self.assertEqual(swap_tensor.tensor.data.untyped_storage().size(), 0)
+            self.assertEqual(manager.get_stats()["device_released"], 1)
+            hooks.remove_hooks()
+            manager.clear()
+
 
 if __name__ == "__main__":
     unittest.main()

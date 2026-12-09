@@ -152,6 +152,16 @@ python pre_profiling/timing_fit.py \
 {"forward_time_us": 123456.0, "backward_time_us": 234567.0}
 ```
 
+设置 `train.step_metrics_path` 后，训练指标会包含 forward/backward 分项 Event
+时间。可直接从稳态 batch 生成参考文件：
+
+```bash
+python pre_profiling/export_step_reference.py \
+    --metrics test_results_l2/optimized/AscendHook_release_0.215.jsonl \
+    --output step_reference.json \
+    --skip-first 1 --iterations 5
+```
+
 输出的 `hook_profiling_fitted.txt` 可直接作为 OfflineReducer 的
 `hook_profiling_file`，同时生成 `.fit.json` 报告缩放系数和剔除样本数。旧版
 `module_profiling.txt` 没有 `backward_only_event_v2` 标记，拟合器会先扣除其中的

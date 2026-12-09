@@ -9,19 +9,19 @@
   "results": {
     "UNLIMITED": {
       "baseline_median_ms": 472.97491455078125,
-      "optimized_median_ms": 452.25860595703125,
+      "optimized_median_ms": 440.5454406738281,
       "baseline_mean_ms": 462.54680786132815,
-      "optimized_mean_ms": 450.9206176757813,
-      "median_speedup": 1.0458063336349608,
+      "optimized_mean_ms": 443.73414306640626,
+      "median_speedup": 1.073612097374907,
       "baseline_peak_reserved_mb": 12292.0,
-      "optimized_peak_reserved_mb": 12484.0,
+      "optimized_peak_reserved_mb": 11852.0,
       "optimized_all_loss_finite": true,
       "optimized_step_times_ms": [
-        452.25860595703125,
-        470.5691223144531,
-        432.7452697753906,
-        434.0218505859375,
-        465.00823974609375
+        428.98602294921875,
+        468.086669921875,
+        428.3310852050781,
+        440.5454406738281,
+        452.72149658203125
       ],
       "host_buffer_pool": {
         "cached_buffers": 21,
@@ -29,41 +29,47 @@
         "hits": 105,
         "misses": 39
       },
-      "schedule_note": "Regenerated with backward clamp; FWD-reuse H2D remains supported."
+      "schedule_note": "Backward-clamped schedule with post-consumer release events."
     },
     "L2": {
       "baseline_median_ms": 383.3451232910156,
-      "optimized_median_ms": 362.8997497558594,
+      "optimized_median_ms": 358.9039611816406,
       "baseline_mean_ms": 388.315966796875,
-      "optimized_mean_ms": 372.0450500488281,
-      "median_speedup": 1.0563389022695961,
+      "optimized_mean_ms": 356.3681335449219,
+      "median_speedup": 1.0680994493036686,
       "baseline_peak_reserved_mb": 12888.0,
-      "optimized_peak_reserved_mb": 12888.0,
+      "optimized_peak_reserved_mb": 12944.0,
       "optimized_all_loss_finite": true,
       "optimized_step_times_ms": [
-        352.12542724609375,
-        371.9324645996094,
-        359.680908203125,
-        413.5867004394531,
-        362.8997497558594
+        358.9039611816406,
+        380.9876403808594,
+        377.5937194824219,
+        331.2312316894531,
+        333.1241149902344
       ],
       "host_buffer_pool": {
         "cached_buffers": 3,
         "cached_bytes": 1911717888,
         "hits": 15,
         "misses": 3
-      }
+      },
+      "schedule_note": "Backward-clamped schedule with post-consumer release events."
     }
   },
   "low_memory_validation": {
+    "AscendHook": {
+      "passed_fraction": 0.21,
+      "failed_fraction": 0.205,
+      "failed_reason": "NPU OOM"
+    },
     "UNLIMITED": {
       "passed_fraction": 0.2,
       "failed_fraction": 0.195,
       "failed_reason": "NPU OOM"
     },
     "L2": {
-      "passed_fraction": 0.205,
-      "failed_fraction": 0.2,
+      "passed_fraction": 0.21,
+      "failed_fraction": 0.205,
       "failed_reason": "NPU OOM"
     }
   },
@@ -74,12 +80,23 @@
     "root_cause": "H2D was emitted at FWD hook 252 and never restored tensor379",
     "fix": "Clamp backward prefetch and support FWD-reuse prefetch explicitly",
     "all_loss_finite": true,
-    "median_ms": 340.034912109375,
-    "mean_ms": 346.52317504882814,
-    "peak_reserved_mb": 13792.0,
-    "passed_fraction": 0.225,
-    "failed_fraction": 0.22,
-    "d2h_per_batch": 4.0,
-    "h2d_per_batch": 4.0
+    "median_ms": 386.3299865722656,
+    "mean_ms": 384.9655456542969,
+    "peak_reserved_mb": 12994.0,
+    "passed_fraction": 0.21,
+    "failed_fraction": 0.205,
+    "d2h_per_batch": 7.0,
+    "h2d_per_batch": 7.0,
+    "device_released_per_batch": 7.0,
+    "schedule_note": "13.5GB target with whole-step calibrated hook timings and post-consumer release."
+  },
+  "offline_runtime_alignment": {
+    "post_consumer_release": true,
+    "note": "Offline lifecycle already freed tensors at death; runtime now emits and executes the same release instead of retaining restored tensors until batch clear."
+  },
+  "timing_calibration": {
+    "source": "AscendHook_fit_0.21 metrics via export_step_reference.py",
+    "forward_scale": 0.8389310265056972,
+    "backward_scale": 0.6360840654650476
   }
 }

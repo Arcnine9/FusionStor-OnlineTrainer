@@ -173,7 +173,8 @@ SwapManager 提供跨 batch pinned buffer 池、独立 release worker，以及
 CPU D2H 会先等待 producer event；storage 释放在 worker 中等待 event 后执行，
 H2D 和 batch clear 会按 tensor 等待释放完成。buffer 只在传输流同步后回收复用。
 FWD 复用和 BWD 预取均已支持：FWD 在 pre-forward launch/wait，BWD 使用
-backward hook；反向消费者的离线预取点会被约束到反向区间。
+backward hook；反向消费者的离线预取点会被约束到反向区间。BWD 严格按
+launch → wait → release 执行，末次消费的 tensor 不再保留到 batch 结束。
 
 ```yaml
 train:
@@ -199,7 +200,7 @@ python train.py --config data/Inception/InceptionV3_b128_h299_w299_L2.yaml
 peak allocated/reserved。正式训练时删除 `max_train_batches`、
 `max_test_batches`、`step_metrics_path` 三项即可。
 
-L0 tensor379 NaN 修复版可用以下配置做六批次数值回归（`memory_fraction=0.225`）：
+L0 tensor379 NaN 修复版可用以下配置做六批次数值回归（`memory_fraction=0.21`）：
 
 ```bash
 python train.py --config data/Inception/InceptionV3_b128_h299_w299_AscendHook.yaml

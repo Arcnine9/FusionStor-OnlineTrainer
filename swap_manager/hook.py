@@ -127,6 +127,8 @@ class HookManager:
             return "wait_d2s"
         elif from_loc == "In_ssd" and to_loc == "In_gpu":
             return "s2d"
+        elif from_loc == "In_gpu" and to_loc == "Not_present":
+            return "release"
         else:
             raise ValueError(f"Unknown transition: {from_loc} -> {to_loc}")
     
@@ -305,7 +307,8 @@ class HookManager:
             bwd_wait_d2s = self.module_events_directional.get((name, "wait_d2s", False), [])
             bwd_h2d = self.module_events_directional.get((name, "h2d", False), [])
             bwd_s2d = self.module_events_directional.get((name, "s2d", False), [])
-            
+            bwd_release = self.module_events_directional.get((name, "release", False), [])
+
             # 1. Forward wait_d2h / wait_d2s -> pre_forward_hook
             fwd_wait_release = fwd_wait_d2h + fwd_wait_d2s
             if fwd_wait_release:
@@ -363,10 +366,18 @@ class HookManager:
                 )
                 self._hooks.append(pre_hook)
 
-            # 5. Backward wait_h2d / wait_s2d -> backward_hook
-            # NOTE: register_full_backward_hook fires in reverse registration order,
-            # so register the wait hook *before* the prefetch hook to ensure
-            # prefetch is launched before we wait on it.
+            # 5. Backward h2d / s2d -> backward_hook：先注册 launch，
+            # 再注册 wait，实际执行顺序才是 launch -> wait。
+            bwd_prefetch = bwd_h2d + bwd_s2d
+            if bwd_prefetch:
+                tids = [e.tensor_id for e in bwd_prefetch]
+                if self.verbose:
+                    print(f"[SETUP] {name}: BWD prefetch for tensors {tids}", flush=True)
+                bwd_hook = module.register_full_backward_hook(
+                    self._make_prefetch_hook(name)
+                )
+                self._hooks.append(bwd_hook)
+
             bwd_wait_h2d = self.module_events_directional.get((name, "wait_h2d", False), [])
             bwd_wait_s2d = self.module_events_directional.get((name, "wait_s2d", False), [])
             bwd_wait_prefetch = bwd_wait_h2d + bwd_wait_s2d
@@ -378,18 +389,18 @@ class HookManager:
                     self._make_wait_prefetch_hook(name)
                 )
                 self._hooks.append(bwd_hook)
-            
-            # 5. Backward h2d / s2d -> backward_hook
-            bwd_prefetch = bwd_h2d + bwd_s2d
-            if bwd_prefetch:
-                tids = [e.tensor_id for e in bwd_prefetch]
+
+            # 6. 末次消费释放最后注册：backward hook 按注册顺序触发，
+            # 因此执行顺序为 launch -> wait -> release。
+            if bwd_release:
+                tids = [e.tensor_id for e in bwd_release]
                 if self.verbose:
-                    print(f"[SETUP] {name}: BWD prefetch for tensors {tids}", flush=True)
+                    print(f"[SETUP] {name}: BWD final release for tensors {tids}", flush=True)
                 bwd_hook = module.register_full_backward_hook(
-                    self._make_prefetch_hook(name)
+                    self._make_device_release_hook(name)
                 )
                 self._hooks.append(bwd_hook)
-        
+
         print(f"[SETUP] Total {len(self._hooks)} hooks registered", flush=True)
     
     def _make_wait_release_hook(self, module_name: str, is_forward: bool):
@@ -713,7 +724,17 @@ class HookManager:
     def _wait_s2d(self, tensor_id: int, module_name: str):
         """等待 S2D 完成（SSD 路径预取）"""
         self.swap_manager.wait_s2d_finished(tensor_id)
-    
+
+    def _make_device_release_hook(self, module_name: str):
+        """在末次 backward 消费后释放已恢复的 tensor。"""
+        def hook(module, *args):
+            events = self.module_events_directional.get((module_name, "release", False), [])
+            for ev in events:
+                if self.verbose:
+                    print(f"[HOOK] {module_name}: final release for tensor {ev.tensor_id}", flush=True)
+                self.swap_manager.release_device(ev.tensor_id)
+        return hook
+
     def _launch_h2d(self, tensor_id: int, module_name: str):
         """启动 H2D（CPU 路径预取）- 不等待，wait 由专门的 wait_h2d hook 处理"""
         swap_tensor = self.swap_manager.get_swap_tensor(tensor_id)

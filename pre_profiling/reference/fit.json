@@ -1,0 +1,13 @@
+{
+  "hook_count": 313,
+  "legacy_backward_includes_forward": true,
+  "dropped_outlier_samples": 0,
+  "robust_forward_total_us": 142504.2800000002,
+  "robust_backward_total_us": 354026.27999999985,
+  "reference_forward_time_us": 119551.26190185547,
+  "reference_backward_time_us": 225190.4754638672,
+  "forward_scale": 0.8389310265056972,
+  "backward_scale": 0.6360840654650476,
+  "fitted_forward_total_us": 119551.26190185528,
+  "fitted_backward_total_us": 225190.47546386722
+}

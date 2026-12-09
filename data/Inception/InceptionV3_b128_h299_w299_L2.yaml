@@ -19,12 +19,12 @@ train:
   hook_verbose: False
   enable_vector_transfer: True
   prefetch_config: data/Inception/prefetch_l2_b128_h299_g14.config
-  memory_fraction: 0.21875
+  memory_fraction: 0.21
   vmm_allocator: True
   # 快速通路验证；正式性能实验删除这三项并增大采样批数
   max_train_batches: 3
   max_test_batches: 1
-  step_metrics_path: test_results_l2/runtime/L2.jsonl
+  step_metrics_path: test_results_l2/optimized/L2_original_release_0.21.jsonl
 test:
   model_path: /models/DNN_data/model
   is_gpu: True

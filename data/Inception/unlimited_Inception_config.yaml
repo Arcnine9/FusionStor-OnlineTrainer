@@ -18,7 +18,7 @@ train:
   hook_verbose: False  
   enable_vector_transfer: True  # 是否启用向量传输
   prefetch_config: data/Inception/prefetch_unlimited.config  # prefetch 调度配置文件路径
-  memory_fraction: 0.215  # NPU 显存使用比例上限（24GB/64GB），不配置则无上限
+  memory_fraction: 0.20  # NPU-CPU 实测最低通过比例；0.195 在预取恢复时 OOM
   vmm_allocator: True       # 启用 VMM allocator（2MB 物理 chunk + 重映射抗碎片）
 test:
   model_path: /models/DNN_data/model  # 测试所用的模型路径
