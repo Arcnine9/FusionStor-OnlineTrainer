@@ -83,7 +83,22 @@ python pre_profiling_v2.py layers.config \
     --hook-output hook_profiling.txt
 ```
 
-### 方式三：Python API
+### 方式三：整模型采样（大 batch 推荐）
+
+`pre_profiling_e2e.py` 在少量完整训练步骤中，通过 pre/post hook 一次性记录全部
+模块的 NPU Event，避免逐层创建虚拟输入和数百次同步。输出格式与 v2 完全一致，
+并同样支持 `timing_fit.py`：
+
+```bash
+python pre_profiling/pre_profiling_e2e.py layers.config \
+    --model inception_v3 --device 1 --runs 3 --warmup 1 \
+    --output module_profiling.txt --hook-output hook_profiling_raw.txt
+```
+
+整模型反向事件的累计值可能包含调度/依赖开销，建议再用
+`export_step_reference.py` 导出的真实训练分项时间做一次缩放校准。
+
+### 方式四：Python API
 
 ```python
 from pre_profiling.pre_profiling_v2 import run_pre_profiling

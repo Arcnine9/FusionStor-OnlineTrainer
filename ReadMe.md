@@ -198,7 +198,8 @@ python train.py --config data/Inception/InceptionV3_b128_h299_w299_L2.yaml
 
 该示例默认只跑 3 个训练 batch，并通过 `step_metrics_path` 输出 Event 耗时和
 peak allocated/reserved。正式训练时删除 `max_train_batches`、
-`max_test_batches`、`step_metrics_path` 三项即可。
+`max_test_batches`、`step_metrics_path` 三项即可。批量性能实验可设置
+`save_model: false`，避免每个策略重复写出模型权重。
 
 L0 tensor379 NaN 修复版可用以下配置做六批次数值回归（`memory_fraction=0.21`）：
 

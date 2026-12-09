@@ -242,3 +242,11 @@ ModuleNotFoundError: No module named 'torch'
 - `empty_cache_per_batch=True` 可归还 VMM 完全空闲 segment，但 L0 实测会把中位耗时从约 340ms 拉到约 500ms，只适合诊断跨批次 Reserved 增长，默认关闭。首批 OOM 不能靠它解决。
 - 当前 InceptionV3 batch=128 实测：L0 在 0.21 通过（0.205 OOM），L1 在 0.20 通过（0.195 OOM），L2 在 0.21 通过（0.205 OOM）。L0 使用 13.5GB 离线目标、整步校准后的层时间和末次释放，稳定版本见 `data/Inception/InceptionV3_b128_h299_w299_AscendHook.yaml`。
 - `train.step_metrics_path` 现在包含 forward/backward 分项 Event 时间。`pre_profiling/export_step_reference.py` 可把稳态 batch 导出为 `timing_fit.py` 的 reference JSON；本次校准系数为 forward 0.8389、backward 0.6361，说明旧采样分别高估约 19% 和 57%。
+
+## 11. 58GB 大规模完整流程（2026-12-10，InceptionV3 batch=512）
+
+- 新增 `pre_profiling/pre_profiling_e2e.py`：在少量完整前反向步骤中记录所有模块的 pre/post NPU Event，输出与 v2 相同格式。大 batch 下不要再用逐层孤立测量，后者在 313 层上耗时不可接受。整模型反向累计值仍需用 `export_step_reference.py` 的在线分项时间缩放校准；本次 forward 系数 1.0178、backward 0.3655。
+- batch=512 的纯分析基线为 62.585GB。58GB 上限（`memory_fraction=0.90625`）在线 20 batch：baseline 1078.09ms/53608MB，L0 1181.66ms/54790MB，L1 1794.26ms/46912MB，L2(g54, wait=20%) 1284.08ms/48134MB。全部 loss 有限。
+- 结论：58GB 能容纳 baseline 时 baseline 最快；必须迁移时 L0 最快，L1 显存最低，L2(g54) 是性能/显存折中。L2 在 58GB 直接生成只迁移 2 个 tensor，首批 OOM，因此将离线目标降到 54GB 才得到可运行方案。
+- 所有报告结果使用 VMM、单 epoch。stock allocator 第三批出现碎片 OOM；VMM 第二 epoch 的 `aclrtUnmapMem` 缺陷仍待修，未纳入本次变量。完整结果在 `test_results_large/InceptionV3_b512_h299_g58/summary.json`，正式配置在 `data/Inception/InceptionV3_b512_h299_g58_*.yaml`。
+- `train.save_model: false` 用于批量实验避免重复写权重；`tests/summarize_large_results.py` 汇总离线和在线指标。

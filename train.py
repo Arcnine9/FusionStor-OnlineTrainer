@@ -442,10 +442,11 @@ if __name__ == "__main__":
         acc = 100. * correct / total if total else 0.0
         print(f"Test Acc: {acc:.3f}%")
 
-        torch.save(
-            net.state_dict(),
-            f"{config['train']['out_model_path']}/net_{epoch+1}_{acc:.3f}.pth"
-        )
+        if config["train"].get("save_model", True):
+            torch.save(
+                net.state_dict(),
+                f"{config['train']['out_model_path']}/net_{epoch+1}_{acc:.3f}.pth"
+            )
 
     # 清理 hook
     if hook_manager is not None:

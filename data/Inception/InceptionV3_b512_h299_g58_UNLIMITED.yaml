@@ -1,0 +1,34 @@
+net: InceptionV3
+class_path: /models/DNN_data/classes.txt
+width: 299
+height: 299
+train:
+  epoch: 1
+  pre_epoch: 0
+  batch_size: 512
+  lr: 0.001
+  train_data: /models/DNN_data
+  test_data: /models/DNN_data
+  is_gpu: true
+  num_workers: 8
+  out_model_path: /models/DNN_data/model
+  rotating: false
+  prof_path: /models/DNN_data/prof
+  hook_verbose: false
+  enable_vector_transfer: true
+  prefetch_config: data/Inception/prefetch_b512_h299_g58_UNLIMITED.config
+  memory_fraction: 0.90625
+  vmm_allocator: true
+  device_id: 1
+  max_train_batches: 20
+  max_test_batches: 1
+  save_model: false
+  parallel_transfer_streams: false
+  async_release: true
+  cache_host_buffers: true
+  empty_cache_per_batch: false
+  step_metrics_path: /home/user8/FusionStor/test_results_large/InceptionV3_b512_h299_g58/online/UNLIMITED.jsonl
+test:
+  model_path: /models/DNN_data/model
+  is_gpu: true
+device_id: 1
