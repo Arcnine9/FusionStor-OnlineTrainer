@@ -275,7 +275,7 @@ def main():
     fields = ["experiment", "policy", "offline_target_gb", "offline_peak_gb", "estimated_stall_ms",
               "status", "batches", "median_ms", "mean_ms", "std_ms", "peak_reserved_mb", "peak_allocated_mb", "d2h_per_batch"]
     with (output / "experiment_results.csv").open("w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=fields)
+        writer = csv.DictWriter(f, fieldnames=fields, lineterminator="\n")
         writer.writeheader()
         for row in rows:
             writer.writerow({key: row.get(key, "") for key in fields})
