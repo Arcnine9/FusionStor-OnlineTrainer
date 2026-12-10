@@ -250,3 +250,10 @@ ModuleNotFoundError: No module named 'torch'
 - 结论：58GB 能容纳 baseline 时 baseline 最快；必须迁移时 L0 最快，L1 显存最低，L2(g54) 是性能/显存折中。L2 在 58GB 直接生成只迁移 2 个 tensor，首批 OOM，因此将离线目标降到 54GB 才得到可运行方案。
 - 所有报告结果使用 VMM、单 epoch。stock allocator 第三批出现碎片 OOM；VMM 第二 epoch 的 `aclrtUnmapMem` 缺陷仍待修，未纳入本次变量。完整结果在 `test_results_large/InceptionV3_b512_h299_g58/summary.json`，正式配置在 `data/Inception/InceptionV3_b512_h299_g58_*.yaml`。
 - `train.save_model: false` 用于批量实验避免重复写权重；`tests/summarize_large_results.py` 汇总离线和在线指标。
+
+## 12. 论文图表与 L2 扫描补充实验（2026-12-11）
+
+- 在 58GB 主实验基础上补充 L2 目标线和等待预算扫描。目标线：52GB=1222.51ms/54056MB，54GB=1284.08ms/48134MB，56GB=1104.53ms/55080MB，58GB 直接生成 OOM。等待预算（54GB 目标）：0%=1189.84ms/50438MB，5%=1206.32ms/51994MB，20%=1284.08ms/48134MB，50%=1280.25ms/54518MB。
+- 最优迁移性能改为 **L2 target=56GB, wait=20%**（1104.53ms），优于 L0 的 1181.66ms；最低显存仍为 L1。L2 target=54GB 是当前最低 L2 显存方案。
+- 论文图：`test_results_large/InceptionV3_b512_h299_g58/figures/fig1_policy_comparison.pdf`、`fig2_l2_target_tradeoff.pdf`、`fig3_wait_budget_tradeoff.pdf`、`fig4_step_time_curves.pdf`；同步 PNG 位于同目录。表格为 `experiment_results.csv`、`tables.md`、`tables.tex`。
+- 绘图入口：`/usr/bin/python tests/plot_large_results.py --base /home/user8/FusionStor/test_results_large/InceptionV3_b512_h299_g58 --warmup 3`。
