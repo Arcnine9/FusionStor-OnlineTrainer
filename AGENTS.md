@@ -257,3 +257,12 @@ ModuleNotFoundError: No module named 'torch'
 - 最优迁移性能改为 **L2 target=56GB, wait=20%**（1104.53ms），优于 L0 的 1181.66ms；最低显存仍为 L1。L2 target=54GB 是当前最低 L2 显存方案。
 - 论文图：`test_results_large/InceptionV3_b512_h299_g58/figures/fig1_policy_comparison.pdf`、`fig2_l2_target_tradeoff.pdf`、`fig3_wait_budget_tradeoff.pdf`、`fig4_step_time_curves.pdf`；同步 PNG 位于同目录。表格为 `experiment_results.csv`、`tables.md`、`tables.tex`。
 - 绘图入口：`/usr/bin/python tests/plot_large_results.py --base /home/user8/FusionStor/test_results_large/InceptionV3_b512_h299_g58 --warmup 3`。
+
+## 13. 统一语义与 barrier 执行协议（2026-12）
+
+- `pre_profiling/semantic_export.py` 提供整模型 `profile_and_export()`：记录通用 leaf module 的前反向执行、tensor 使用及 NPU Event 时间，按 rank/iteration/microbatch 输出 `semantics.in` 和元数据。Transformer 不依赖 CNN `layers.config`。
+- 参数和 `persistent_tensors` 进入全局向量表，用于 OfflineReducer 的跨迭代 looped interval。反向 hook 保守关联对应前向输入/输出，因为 PyTorch 不暴露模块的 saved tensor 列表。
+- OfflineReducer 配置 `semantics_input_file` 可绕过模型专用 AST 并复用现有调度；新增 `statistics/migration_plan.txt`，launch 行格式为 `issued tensor target barrier_end_time`。
+- `swap_manager/migration_state.py` 的 `InMigrationInfo` 按离线 tensor ID 合并重复请求、记录目标/deadline/event/future。CPU 路径 launch/wait 已接入；消费者通过 `ensure_on_device()` 兜底恢复，禁止静默读取空 storage。
+- HookManager 同时兼容旧 `prefetch.config` 和新计划。新计划使用通用 leaf-module probe，非 CNN 可传 `probe_input` 保证 dtype/shape 正确。旧方向 clamp、FWD 复用和末次 release 行为保持。
+- 回归：`tests/test_semantics_export.py`、`tests/test_migration_state.py`、`OfflineReducer/tests/test_semantics_format.py`、`test_transformer_semantics.py`。协议详见 `OfflineReducer/docs/SEMANTICS_AND_MIGRATION_PLAN.md`。

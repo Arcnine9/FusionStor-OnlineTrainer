@@ -8,6 +8,7 @@ import torch
 import torch_npu
 
 from .npu_nvme_backend import NPUNVMEBackend
+from .migration_state import InMigrationInfo
 
 
 def get_swap_shape(t: torch.Tensor) -> tuple:
@@ -429,6 +430,7 @@ class SwapManager:
         self._swap_tensors = {}
         self._swap_tensors_ssd = {}
         self._lock = threading.Lock()
+        self.migration_info = InMigrationInfo()
 
         # 延迟释放池：每个元素是 dict，包含 tensor 引用、字节数、id、状态标记
         self._lazy_release_pool = []
@@ -489,6 +491,7 @@ class SwapManager:
         
         with self._lock:
             self._swap_tensors[tensor_id] = swap_tensor
+        self.migration_info.reserve([tensor_id])
         
         if self.enable_logging:
             print(f"[SWAP] Created SwapTensor {tensor_id} for {module_name}, shape={tensor.shape}")
@@ -545,24 +548,34 @@ class SwapManager:
         with self._lock:
             return self._swap_tensors_ssd.get(tensor_id)
     
-    def launch_d2h(self, tensor_id: int) -> bool:
-        """在专用 D2H 流上启动卸载；调用方无需管理 stream/event。"""
+    def launch_d2h(self, tensor_id: int, deadline: int = -1) -> bool:
+        """在专用 D2H 流上启动卸载；重复请求由状态机合并。"""
         swap_tensor = self.get_swap_tensor(tensor_id)
         if swap_tensor is None or swap_tensor.stat != "init":
             return False
-        swap_tensor.launch_d2h(self.d2h_stream, self.event_pool)
+        if not self.migration_info.begin(tensor_id, "host", deadline):
+            return False
+        try:
+            swap_tensor.launch_d2h(self.d2h_stream, self.event_pool)
+            self.migration_info.attach_completion(tensor_id, event=swap_tensor.d2h_event)
+        except Exception:
+            self.migration_info.complete(tensor_id)
+            raise
         with self._lock:
             self._stats["d2h_launched"] += 1
             self._stats["d2h_bytes"] += swap_tensor.storage_size
         return True
 
     def _release_one(self, swap_tensor, need_wait, do_resize):
-        with torch.npu.device(self.device):
-            swap_tensor.wait_d2h_and_release(
-                self.d2h_stream, self.event_pool, need_wait, do_resize)
-        if do_resize and swap_tensor._released:
-            with self._lock:
-                self._stats["d2h_released"] += 1
+        try:
+            with torch.npu.device(self.device):
+                swap_tensor.wait_d2h_and_release(
+                    self.d2h_stream, self.event_pool, need_wait, do_resize)
+            if do_resize and swap_tensor._released:
+                with self._lock:
+                    self._stats["d2h_released"] += 1
+        finally:
+            self.migration_info.complete(swap_tensor.tensor_id)
 
     @staticmethod
     def _finish_release(swap_tensor):
@@ -592,7 +605,7 @@ class SwapManager:
             self._release_one(swap_tensor, need_wait, do_resize)
         return True
 
-    def launch_h2d(self, tensor_id: int) -> bool:
+    def launch_h2d(self, tensor_id: int, deadline: int = -1) -> bool:
         """恢复 storage 并在独立 H2D 流上预取，必要时先完成 D2H。"""
         swap_tensor = self.get_swap_tensor(tensor_id)
         if swap_tensor is None:
@@ -603,12 +616,19 @@ class SwapManager:
             self._finish_release(swap_tensor)
         if swap_tensor.stat != "host":
             return False
+        if not self.migration_info.begin(tensor_id, "device", deadline):
+            return False
 
-        with torch.no_grad():
-            if swap_tensor.tensor.data.untyped_storage().size() == 0:
-                swap_tensor.tensor.data.untyped_storage().resize_(swap_tensor.storage_size)
-                swap_tensor._released = False
-        swap_tensor.launch_h2d(self.h2d_stream, self.event_pool, flag=False)
+        try:
+            with torch.no_grad():
+                if swap_tensor.tensor.data.untyped_storage().size() == 0:
+                    swap_tensor.tensor.data.untyped_storage().resize_(swap_tensor.storage_size)
+                    swap_tensor._released = False
+            swap_tensor.launch_h2d(self.h2d_stream, self.event_pool, flag=False)
+            self.migration_info.attach_completion(tensor_id, event=swap_tensor.h2d_event)
+        except Exception:
+            self.migration_info.complete(tensor_id)
+            raise
         with self._lock:
             self._stats["h2d_launched"] += 1
             self._stats["h2d_bytes"] += swap_tensor.storage_size
@@ -639,12 +659,58 @@ class SwapManager:
         return True
 
     def wait_h2d_finished(self, tensor_id: int, need_wait: bool = True):
-        """等待 H2D 完成"""
+        """等待 H2D 完成，并关闭对应 migration entry。"""
         swap_tensor = self.get_swap_tensor(tensor_id)
         if swap_tensor and swap_tensor.stat == "h2d":
             swap_tensor.wait_h2d_finished(self.event_pool, need_wait)
+            if need_wait:
+                self.migration_info.complete(tensor_id)
             with self._lock:
                 self._stats["h2d_waited"] += 1
+
+    def ensure_on_device(self, tensor_id: int) -> bool:
+        """Consumer-side fallback for a missing launch/wait plan entry."""
+        swap_tensor = self.get_swap_tensor(tensor_id)
+        if swap_tensor is not None:
+            if swap_tensor.stat == "device":
+                return True
+            if swap_tensor.stat == "h2d":
+                self.wait_h2d_finished(tensor_id, need_wait=True)
+                return swap_tensor.stat == "device"
+            if swap_tensor.stat == "released":
+                swap_tensor.stat = "host"
+            if swap_tensor.stat in ("d2h", "host"):
+                with self._lock:
+                    self._stats["on_demand_restore"] = self._stats.get("on_demand_restore", 0) + 1
+                self.launch_h2d(tensor_id)
+                self.wait_h2d_finished(tensor_id, need_wait=True)
+                return swap_tensor.stat == "device"
+            return False
+
+        swap_tensor = self.get_swap_tensor_ssd(tensor_id)
+        if swap_tensor is None:
+            return False
+        if swap_tensor.stat == "device":
+            return True
+        if swap_tensor.stat == "s2d":
+            self.wait_s2d_finished(tensor_id, need_wait=True)
+            return swap_tensor.stat == "device"
+        if swap_tensor.stat == "released":
+            swap_tensor.stat = "ssd"
+        if swap_tensor.stat not in ("d2s", "ssd"):
+            return False
+        if swap_tensor.stat == "d2s":
+            swap_tensor.wait_d2s_and_release(self.prefetch_stream, self.event_pool, True, True)
+        with torch.no_grad():
+            if swap_tensor.tensor.data.untyped_storage().size() == 0:
+                swap_tensor.tensor.data.untyped_storage().resize_(swap_tensor.storage_size)
+                swap_tensor._released = False
+        swap_tensor.launch_s2d(self.prefetch_stream, self.event_pool, flag=False)
+        self.wait_s2d_finished(tensor_id, need_wait=True)
+        with self._lock:
+            self._stats["on_demand_restore"] = self._stats.get("on_demand_restore", 0) + 1
+            self._stats["s2d_launched"] += 1
+        return swap_tensor.stat == "device"
     
     def wait_s2d_finished(self, tensor_id: int, need_wait: bool = True):
         """等待 S2D 完成"""
@@ -665,6 +731,9 @@ class SwapManager:
         self.d2h_stream.synchronize()
         if self.h2d_stream is not self.d2h_stream:
             self.h2d_stream.synchronize()
+        for swap_tensor in tensors:
+            if self.migration_info.is_in_migration(swap_tensor.tensor_id):
+                self.migration_info.complete(swap_tensor.tensor_id)
 
         with self._lock:
             for swap_tensor in self._swap_tensors.values():
@@ -712,6 +781,7 @@ class SwapManager:
             
             self._swap_tensors.clear()
             self._swap_tensors_ssd.clear()
+            self.migration_info.clear()
             # batch 结束清空延迟释放池（避免跨 batch 持续占用显存）
             self._lazy_release_pool.clear()
             self._lazy_released_bytes = 0

@@ -294,6 +294,25 @@ data
 
 ---
 
+## 统一生命周期语义与 barrier 迁移计划
+
+`pre_profiling/semantic_export.py` 可在一次完整训练步骤中记录 CNN 或 Transformer 的向量使用、模块执行顺序和 NPU Event 时间，生成 TeraIO 风格的 `semantics.in`：
+
+```python
+from pre_profiling.semantic_export import profile_and_export
+
+loss, paths = profile_and_export(
+    model, inputs, "data_my_model",
+    rank=0, world_size=1, iteration=0, microbatch=0,
+)
+```
+
+每个 rank 独立输出 `semantics.in` 和 `semantics.meta.json`。将语义文件路径写入 OfflineReducer 配置的 `semantics_input_file`，即可复用现有离线生命周期与 L0/L1/L2 调度。离线结果新增 `migration_plan.txt`，其数值行包含 `barrier_end_time`；在训练配置中将 `train.prefetch_config` 指向该文件即可启用。
+
+运行时由 `InMigrationInfo` 合并重复迁移并跟踪 event/future，消费者前执行 barrier；计划缺少预取 launch 时通过 `ensure_on_device()` 按需恢复。旧 `prefetch.config` 仍受支持。协议、限制与完整示例见 [`../OfflineReducer/docs/SEMANTICS_AND_MIGRATION_PLAN.md`](../OfflineReducer/docs/SEMANTICS_AND_MIGRATION_PLAN.md)。
+
+---
+
 ## 项目声明
 
 本项目提供一种基于残差神经网络进行图像分类的技术实战。项目仅供与个人研究，请勿进行商业操作或攻击网站。

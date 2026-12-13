@@ -40,6 +40,7 @@ class TensorEvent:
     to_loc: str = ""
     issued_time: int = 0
     module_name: str = ""
+    barrier_end_time: int = -1
 
 
 class HookManager:
@@ -52,7 +53,7 @@ class HookManager:
     """
     def __init__(self, swap_manager: SwapManager, event_file: str,
                  model: nn.Module, debug: bool = False, verbose: bool = False,
-                 sync_mode: bool = False, probe_input_shape=None):
+                 sync_mode: bool = False, probe_input_shape=None, probe_input=None):
         self.swap_manager = swap_manager
         self.model = model
         self.device = swap_manager.device
@@ -60,6 +61,7 @@ class HookManager:
         self.verbose = verbose or debug
         self.sync_mode = sync_mode
         self.probe_input_shape = probe_input_shape or (2, 3, 299, 299)
+        self.probe_input = probe_input
         self._ssd_tensor_ids_by_module: Dict[str, Set[int]] = {}
         
         # Probe 阶段记录的分界点
@@ -88,23 +90,62 @@ class HookManager:
             print(f"[HOOK] Loaded {len(self.raw_events)} raw events", flush=True)
     
     def _load_events(self, file_path: str) -> List[TensorEvent]:
-        """加载 prefetch.config"""
+        """Load legacy prefetch.config or barrier-aware migration_plan.txt."""
         pattern = re.compile(
             r"Issued Time: (\d+) Tensor: (\d+) From: (\w+), To: (\w+) tag: (\w+)"
         )
         events = []
-        with open(file_path, "r") as f:
-            for line in f:
-                m = pattern.match(line.strip())
-                if m:
-                    events.append(TensorEvent(
-                        issued_time=int(m.group(1)),
-                        tensor_id=int(m.group(2)),
-                        from_loc=m.group(3),
-                        to_loc=m.group(4),
-                        tag=m.group(5),
-                        event_type=self._determine_event_type(m.group(3), m.group(4))
-                    ))
+        media_by_tensor = {}
+        self._uses_migration_plan = False
+
+        def append(issued, tensor_id, source, target, barrier=-1):
+            events.append(TensorEvent(
+                issued_time=issued, tensor_id=tensor_id, from_loc=source,
+                to_loc=target, tag="output", barrier_end_time=barrier,
+                event_type=self._determine_event_type(source, target)))
+
+        with open(file_path, "r", encoding="utf-8") as stream:
+            for line_number, line in enumerate(stream, 1):
+                line = line.strip()
+                match = pattern.match(line)
+                if match:
+                    append(int(match.group(1)), int(match.group(2)),
+                           match.group(3), match.group(4))
+                    continue
+                if line.startswith("# register ") or line.startswith("# release "):
+                    _, action, issued, tensor_id = line.split()
+                    self._uses_migration_plan = True
+                    if action == "register":
+                        append(int(issued), int(tensor_id), "Not_Known", "In_gpu")
+                    else:
+                        append(int(issued), int(tensor_id), "In_gpu", "Not_present")
+                    continue
+                if not line or line.startswith("#"):
+                    continue
+                parts = line.split()
+                if len(parts) != 4:
+                    raise ValueError(f"Invalid migration plan line {line_number}: {line}")
+                issued, tensor_id, barrier = int(parts[0]), int(parts[1]), int(parts[3])
+                if barrier < issued:
+                    raise ValueError(
+                        f"Barrier precedes launch at line {line_number}: {issued} > {barrier}")
+                self._uses_migration_plan = True
+                target = parts[2]
+                if target == "0:0":
+                    media_by_tensor[tensor_id] = "In_cpu"
+                    append(issued, tensor_id, "In_gpu", "In_cpu", barrier)
+                    append(barrier, tensor_id, "In_cpu", "In_cpu", barrier)
+                elif target == "21:0":
+                    media_by_tensor[tensor_id] = "In_ssd"
+                    append(issued, tensor_id, "In_gpu", "In_ssd", barrier)
+                    append(barrier, tensor_id, "In_ssd", "In_ssd", barrier)
+                elif target == "1:0":
+                    # Registration is a comment, so a numeric GPU target is a restore.
+                    source = media_by_tensor.get(tensor_id, "In_cpu")
+                    append(issued, tensor_id, source, "In_gpu", barrier)
+                    append(barrier, tensor_id, "In_gpu", "In_gpu", barrier)
+                else:
+                    raise ValueError(f"Unsupported migration target at line {line_number}: {target}")
         return events
     
     def _determine_event_type(self, from_loc: str, to_loc: str) -> str:
@@ -182,13 +223,19 @@ class HookManager:
         hooks = []
         
         print("[PROBE] Collecting modules to hook...", flush=True)
-        hook_candidates = []
-        for name, module in self.model.named_modules():
-            if isinstance(module, OP_MAP):
-                mod_type = type(module).__name__
-                hook_candidates.append((name, mod_type))
-        
-        print(f"[PROBE] Found {len(hook_candidates)} modules matching OP_MAP", flush=True)
+        generic = getattr(self, "_uses_migration_plan", False)
+        if generic:
+            selected_modules = [
+                (name, module) for name, module in self.model.named_modules()
+                if name and not any(module.children())
+            ]
+        else:
+            selected_modules = [
+                (name, module) for name, module in self.model.named_modules()
+                if isinstance(module, OP_MAP)
+            ]
+        hook_candidates = [(name, type(module).__name__) for name, module in selected_modules]
+        print(f"[PROBE] Found {len(hook_candidates)} modules (generic={generic})", flush=True)
         
         def make_probe_hook(name, is_forward=True):
             def hook_fn(*args, **kwargs):
@@ -204,19 +251,21 @@ class HookManager:
         
         # 注册 hooks
         hooked_count = 0
-        for name, module in self.model.named_modules():
-            if isinstance(module, OP_MAP):
-                fwd_hook = module.register_forward_hook(make_probe_hook(name, True))
-                bwd_hook = module.register_full_backward_hook(make_probe_hook(name, False))
-                hooks.extend([fwd_hook, bwd_hook])
-                hooked_count += 1
+        for name, module in selected_modules:
+            fwd_hook = module.register_forward_hook(make_probe_hook(name, True))
+            bwd_hook = module.register_full_backward_hook(make_probe_hook(name, False))
+            hooks.extend([fwd_hook, bwd_hook])
+            hooked_count += 1
         
         print(f"[PROBE] Registered {hooked_count} forward and {hooked_count} backward hooks", flush=True)
         
         try:
             probe_time[0] = 0
             device = f"npu:{self.device}"
-            dummy_input = torch.randn(*self.probe_input_shape, device=device)
+            if self.probe_input is not None:
+                dummy_input = self.probe_input.detach().clone().to(device)
+            else:
+                dummy_input = torch.randn(*self.probe_input_shape, device=device)
             
             print(f"[PROBE] Running probe forward pass...", flush=True)
             output = self.model(dummy_input)
@@ -561,8 +610,8 @@ class HookManager:
                 tensor_ids = [ev.tensor_id for ev in d2h_events]
                 if self.verbose:
                     print(f"[HOOK] {module_name}: d2h [FWD] for tensors {tensor_ids}", flush=True)
-                for tensor_id in tensor_ids:
-                    self._launch_d2h(tensor_id, module_name)
+                for event in d2h_events:
+                    self._launch_d2h(event.tensor_id, module_name, event.barrier_end_time)
             
             # 3. 处理 d2s 事件（SSD 路径卸载）
             d2s_events = self.module_events_directional.get((module_name, "d2s", True), [])
@@ -619,7 +668,7 @@ class HookManager:
         if self.debug:
             print(f"[HOOK-DEBUG] {module_name}: extracted SSD tensor {tensor_id}, shape={tensor.shape}", flush=True)
     
-    def _launch_d2h(self, tensor_id: int, module_name: str):
+    def _launch_d2h(self, tensor_id: int, module_name: str, deadline: int = -1):
         """启动 D2H 迁移（CPU 路径卸载，SwapTensor 必须已存在）"""
         swap_tensor = self.swap_manager.get_swap_tensor(tensor_id)
         if swap_tensor is None:
@@ -634,7 +683,7 @@ class HookManager:
         if self.debug:
             print(f"[HOOK-DEBUG] {module_name}: d2h for tensor {tensor_id}", flush=True)
         
-        self.swap_manager.launch_d2h(tensor_id)
+        self.swap_manager.launch_d2h(tensor_id, deadline=deadline)
 
         if self.sync_mode and swap_tensor.d2h_event is not None:
             torch.npu.current_stream().wait_event(swap_tensor.d2h_event)
@@ -680,8 +729,8 @@ class HookManager:
                 tensor_ids = [ev.tensor_id for ev in h2d_events]
                 if self.verbose:
                     print(f"[HOOK] {module_name}: h2d for tensors {tensor_ids}", flush=True)
-                for tensor_id in tensor_ids:
-                    self._launch_h2d(tensor_id, module_name)
+                for event in h2d_events:
+                    self._launch_h2d(event.tensor_id, module_name, event.barrier_end_time)
 
             # SSD 路径
             s2d_events = self.module_events_directional.get((module_name, "s2d", is_forward), [])
@@ -718,12 +767,14 @@ class HookManager:
         return hook
     
     def _wait_h2d(self, tensor_id: int, module_name: str):
-        """等待 H2D 完成（CPU 路径预取）"""
-        self.swap_manager.wait_h2d_finished(tensor_id)
+        """消费者同步点；计划缺失时由 manager 按需恢复。"""
+        if not self.swap_manager.ensure_on_device(tensor_id) and self.verbose:
+            print(f"[HOOK-WARN] {module_name}: tensor {tensor_id} cannot be restored", flush=True)
     
     def _wait_s2d(self, tensor_id: int, module_name: str):
-        """等待 S2D 完成（SSD 路径预取）"""
-        self.swap_manager.wait_s2d_finished(tensor_id)
+        """等待 S2D 完成；计划缺失时按需恢复。"""
+        if not self.swap_manager.ensure_on_device(tensor_id) and self.verbose:
+            print(f"[HOOK-WARN] {module_name}: tensor {tensor_id} cannot be restored", flush=True)
 
     def _make_device_release_hook(self, module_name: str):
         """在末次 backward 消费后释放已恢复的 tensor。"""
@@ -735,7 +786,7 @@ class HookManager:
                 self.swap_manager.release_device(ev.tensor_id)
         return hook
 
-    def _launch_h2d(self, tensor_id: int, module_name: str):
+    def _launch_h2d(self, tensor_id: int, module_name: str, deadline: int = -1):
         """启动 H2D（CPU 路径预取）- 不等待，wait 由专门的 wait_h2d hook 处理"""
         swap_tensor = self.swap_manager.get_swap_tensor(tensor_id)
         if swap_tensor is None:
@@ -747,7 +798,9 @@ class HookManager:
         if swap_tensor.stat == "d2h" and self.verbose:
             print(f"[HOOK] {module_name}: tensor {tensor_id} still in d2h, manager will force wait...", flush=True)
 
-        if swap_tensor.stat not in ("d2h", "host"):
+        if swap_tensor.stat == "released":
+            swap_tensor.stat = "host"
+        if swap_tensor.stat not in ("d2h", "host", "h2d"):
             if self.verbose:
                 print(f"[HOOK] {module_name}: tensor {tensor_id} not in offloadable state ({swap_tensor.stat}), skip h2d", flush=True)
             return
@@ -755,7 +808,7 @@ class HookManager:
         if self.debug:
             print(f"[HOOK-DEBUG] {module_name}: launching H2D for tensor {tensor_id}...", flush=True)
 
-        self.swap_manager.launch_h2d(tensor_id)
+        self.swap_manager.launch_h2d(tensor_id, deadline=deadline)
 
         if self.sync_mode:
             self.swap_manager.wait_h2d_finished(tensor_id, need_wait=True)
