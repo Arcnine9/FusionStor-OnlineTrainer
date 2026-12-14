@@ -67,6 +67,9 @@ class SemanticsExportTest(unittest.TestCase):
                 self.assertEqual(metadata["loss_kernel_id"], loss_id)
                 self.assertGreater(kernel_count, loss_id + 1)
                 self.assertGreater(len(metadata["global_tensor_ids"]), 0)
+                self.assertTrue(metadata["producers"])
+                self.assertTrue(all(value[0] < loss_id for value in metadata["producers"].values()))
+                self.assertIn("# producer ", semantic_path.read_text(encoding="utf-8"))
                 self.assertTrue(any(
                     any(kid < loss_id for kid in value["uses"]) and
                     any(kid > loss_id for kid in value["uses"])

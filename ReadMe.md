@@ -313,6 +313,28 @@ loss, paths = profile_and_export(
 
 ---
 
+## BERT 迁移实验
+
+`tests/bert_migration_benchmark.py` 使用 HuggingFace 本地随机初始化的 BERT 和合成 token，支持完整 `profile → offline → run` 流程，无需下载模型或数据集。`tests/run_bert_study.py` 负责批量执行，`tests/plot_bert_results.py` 生成 PDF/PNG 图、CSV、Markdown 和 LaTeX 表格。
+
+```bash
+source /home/user8/Ascend/ascend-toolkit/set_env.sh
+/usr/bin/python tests/run_bert_study.py \
+  --base /home/user8/FusionStor/test_results_large/BertBase_b128_s512_g58 \
+  --batch-size 128 --seq-len 512 --batches 20 --device 2 \
+  --policies baseline AscendHook UNLIMITED L2 \
+  --policy-target 40 --l2-targets 28 32 36 40 44 \
+  --sync-mode --sync-release
+
+/usr/bin/python tests/plot_bert_results.py \
+  --base /home/user8/FusionStor/test_results_large/BertBase_b128_s512_g58 \
+  --main-l2-target 40
+```
+
+先用 `--smoke --policies baseline L2` 可执行小模型三批次冒烟测试。实验图和原始 JSONL 均保存在 `--base` 指定目录。正式 BERT 对照使用 `--sync-mode --sync-release`，确保与无迁移基线逐步 loss 一致；异步 BERT 结果不纳入论文图表。BERT 的 attention/SDPA 与残差路径含有模块 hook 无法排序的函数式消费者，因此 `bert_migratable_module()` 仅保留已验证安全的 FFN `intermediate.dense`、`intermediate_act_fn` 和 `output.dense` 输出。
+
+---
+
 ## 项目声明
 
 本项目提供一种基于残差神经网络进行图像分类的技术实战。项目仅供与个人研究，请勿进行商业操作或攻击网站。

@@ -9,6 +9,7 @@ ID list so OfflineReducer can form cross-iteration intervals.
 
 import json
 import time
+import weakref
 from collections import defaultdict
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -66,9 +67,10 @@ class ExecutionSemanticRecorder:
     backward still needs it.
     """
 
-    def __init__(self, model, device="cpu", persistent_tensors=()):
+    def __init__(self, model, device="cpu", persistent_tensors=(), migratable_module=None):
         self.model = model
         self.device = torch.device(device)
+        self.migratable_module = migratable_module or (lambda name: True)
         self.kernels = []
         self._handles = []
         self._pending = {}
@@ -78,6 +80,8 @@ class ExecutionSemanticRecorder:
         self._kernel_uses = defaultdict(set)
         self._tensor_ids = {}
         self._tensor_refs = {}
+        self._tensor_sizes = {}
+        self._producers = {}
         self._global_ids = set()
         self._loss_kernel_id = None
         self._closed = False
@@ -119,11 +123,14 @@ class ExecutionSemanticRecorder:
         if tensor.device.type == "meta" or tensor.untyped_storage().size() == 0:
             return None
         key = self._storage_key(tensor)
-        if key not in self._tensor_ids:
-            tensor_id = len(self._tensor_ids)
+        tensor_id = self._tensor_ids.get(key)
+        if tensor_id is None or self._tensor_refs[tensor_id]() is None:
+            # Do not keep activations/gradients alive just for profiling. A dead
+            # weakref also detects allocator address reuse for a new tensor.
+            tensor_id = len(self._tensor_refs)
             self._tensor_ids[key] = tensor_id
-            self._tensor_refs[tensor_id] = tensor
-        tensor_id = self._tensor_ids[key]
+            self._tensor_refs[tensor_id] = weakref.ref(tensor)
+            self._tensor_sizes[tensor_id] = tensor.untyped_storage().size()
         if global_tensor:
             self._global_ids.add(tensor_id)
         return tensor_id
@@ -141,6 +148,15 @@ class ExecutionSemanticRecorder:
                 if tensor_id is not None:
                     self._add_use(tensor_id, kernel_id)
 
+    def _record_output(self, kernel_id, output, allow_producer=True):
+        self._record_use(kernel_id, output)
+        if not allow_producer:
+            return
+        for output_index, tensor in enumerate(self._tensors(output)):
+            tensor_id = self._tensor_id(tensor)
+            if tensor_id is not None:
+                self._producers.setdefault(tensor_id, (kernel_id, output_index))
+
     def _new_kernel(self, name, phase):
         if self._closed:
             raise RuntimeError("Cannot record into a closed semantic recorder")
@@ -154,7 +170,7 @@ class ExecutionSemanticRecorder:
     def _root_forward_post(self, module, inputs, output):
         if not self.kernels:
             self._record_use(0, inputs)
-        self._record_use(max(0, len(self.kernels) - 1), output)
+        self._record_output(max(0, len(self.kernels) - 1), output)
 
     def _make_forward_pre(self, name):
         def hook(module, inputs):
@@ -178,7 +194,7 @@ class ExecutionSemanticRecorder:
     def _make_forward_post(self, name):
         def hook(module, inputs, output):
             record = self._finish_kernel(name, "forward")
-            self._record_use(record.kernel_id, output)
+            self._record_output(record.kernel_id, output, self.migratable_module(name))
         return hook
 
     def _make_backward_pre(self, name):
@@ -234,13 +250,15 @@ class ExecutionSemanticRecorder:
             stream.write((",".join(map(str, global_ids)) or "-") + "\n")
             stream.write(f"{len(tensor_ids)}\n")
             for tensor_id in tensor_ids:
-                tensor = self._tensor_refs[tensor_id]
                 uses = ",".join(f"{kid}:1:0" for kid in sorted(self._uses[tensor_id]))
-                stream.write(f"{tensor_id}|{tensor.untyped_storage().size()}|{uses}\n")
+                stream.write(f"{tensor_id}|{self._tensor_sizes[tensor_id]}|{uses}\n")
             stream.write(f"{len(self.kernels)}\n")
             for record in self.kernels:
                 stream.write(f"{record.kernel_id} {record.time_us:.6f} 0\n")
             stream.write(f"{self._loss_kernel_id}\n")
+            # Optional producer metadata: legacy parsers stop at loss_kernel_id.
+            for tensor_id, (kernel_id, output_index) in sorted(self._producers.items()):
+                stream.write(f"# producer {tensor_id} {kernel_id} {output_index}\n")
 
         meta = dict(metadata or {})
         meta.update({
@@ -249,6 +267,7 @@ class ExecutionSemanticRecorder:
             "kernel_count": len(self.kernels),
             "loss_kernel_id": self._loss_kernel_id,
             "global_tensor_ids": global_ids,
+            "producers": {str(key): list(value) for key, value in self._producers.items()},
             "kernels": [asdict(record) for record in self.kernels],
         })
         meta_path = output_path.with_suffix(".meta.json")
@@ -258,12 +277,13 @@ class ExecutionSemanticRecorder:
 
 def profile_and_export(model, inputs, output_dir, rank=0, world_size=1,
                        iteration=0, microbatch=0, loss_fn=None,
-                       persistent_tensors=(), metadata=None):
+                       persistent_tensors=(), metadata=None, migratable_module=None):
     """Run one synthetic or real training step and export rank-local semantics."""
     parameter = next(model.parameters(), None)
     device = parameter.device if parameter is not None else torch.device("cpu")
     recorder = ExecutionSemanticRecorder(
-        model, device=device, persistent_tensors=persistent_tensors)
+        model, device=device, persistent_tensors=persistent_tensors,
+        migratable_module=migratable_module)
     try:
         model.train()
         model.zero_grad(set_to_none=True)

@@ -634,8 +634,26 @@ class SwapManager:
             self._stats["h2d_bytes"] += swap_tensor.storage_size
         return True
 
+    def _release_device_one(self, swap_tensor, producer_event):
+        """Resize only after all already-enqueued consumers have completed."""
+        try:
+            with torch.npu.device(self.device):
+                if producer_event is not None:
+                    if not producer_event.query():
+                        producer_event.synchronize()
+                with torch.no_grad():
+                    storage = swap_tensor.tensor.data.untyped_storage()
+                    if storage.size() > 0:
+                        storage.resize_(0)
+            with self._lock:
+                self._stats["device_released"] += 1
+                self._stats["device_release_bytes"] += swap_tensor.storage_size
+        finally:
+            if producer_event is not None:
+                self.event_pool.free(producer_event)
+
     def release_device(self, tensor_id: int) -> bool:
-        """在离线生命周期指定的末次消费后，立即释放已恢复的 NPU storage。"""
+        """末次消费后释放 storage；host resize 等待消费者事件完成。"""
         swap_tensor = self.get_swap_tensor(tensor_id)
         if swap_tensor is None:
             swap_tensor = self.get_swap_tensor_ssd(tensor_id)
@@ -647,15 +665,16 @@ class SwapManager:
             self.wait_s2d_finished(tensor_id, need_wait=True)
         if swap_tensor.stat != "device":
             return False
-        with torch.no_grad():
-            storage = swap_tensor.tensor.data.untyped_storage()
-            if storage.size() > 0:
-                storage.resize_(0)
+
+        producer_event = self.event_pool.alloc()
+        producer_event.record()
         swap_tensor._released = True
         swap_tensor.stat = "released"
-        with self._lock:
-            self._stats["device_released"] += 1
-            self._stats["device_release_bytes"] += swap_tensor.storage_size
+        if self._release_executor is not None and isinstance(swap_tensor, SwapTensor):
+            swap_tensor._release_future = self._release_executor.submit(
+                self._release_device_one, swap_tensor, producer_event)
+        else:
+            self._release_device_one(swap_tensor, producer_event)
         return True
 
     def wait_h2d_finished(self, tensor_id: int, need_wait: bool = True):

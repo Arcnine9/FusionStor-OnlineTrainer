@@ -260,9 +260,24 @@ ModuleNotFoundError: No module named 'torch'
 
 ## 13. 统一语义与 barrier 执行协议（2026-12）
 
-- `pre_profiling/semantic_export.py` 提供整模型 `profile_and_export()`：记录通用 leaf module 的前反向执行、tensor 使用及 NPU Event 时间，按 rank/iteration/microbatch 输出 `semantics.in` 和元数据。Transformer 不依赖 CNN `layers.config`。
+- `pre_profiling/semantic_export.py` 提供整模型 `profile_and_export()`：记录通用 leaf module 的前反向执行、tensor 使用及 NPU Event 时间，按 rank/iteration/microbatch 输出 `semantics.in` 和元数据。Transformer 不依赖 CNN `layers.config`。tensor 仅以弱引用跟踪、单独保存 size，避免采样器延长激活/梯度生命周期并人为抬高峰值。
 - 参数和 `persistent_tensors` 进入全局向量表，用于 OfflineReducer 的跨迭代 looped interval。反向 hook 保守关联对应前向输入/输出，因为 PyTorch 不暴露模块的 saved tensor 列表。
 - OfflineReducer 配置 `semantics_input_file` 可绕过模型专用 AST 并复用现有调度；新增 `statistics/migration_plan.txt`，launch 行格式为 `issued tensor target barrier_end_time`。
 - `swap_manager/migration_state.py` 的 `InMigrationInfo` 按离线 tensor ID 合并重复请求、记录目标/deadline/event/future。CPU 路径 launch/wait 已接入；消费者通过 `ensure_on_device()` 兜底恢复，禁止静默读取空 storage。
 - HookManager 同时兼容旧 `prefetch.config` 和新计划。新计划使用通用 leaf-module probe，非 CNN 可传 `probe_input` 保证 dtype/shape 正确。旧方向 clamp、FWD 复用和末次 release 行为保持。
 - 回归：`tests/test_semantics_export.py`、`tests/test_migration_state.py`、`OfflineReducer/tests/test_semantics_format.py`、`test_transformer_semantics.py`。协议详见 `OfflineReducer/docs/SEMANTICS_AND_MIGRATION_PLAN.md`。
+
+## 14. BERT 实验与生命周期修正（2026-12）
+
+- `semantics.in` 在 loss 后可包含 `# producer tensor_id kernel_id output_index`。OfflineReducer 只允许真实模块输出进入在线迁移，避免把函数式中间视图或普通输入误绑定到模块输出；无 producer 的旧文件保持兼容。
+- `release_device()` 现在记录 consumer event，并在事件完成后 resize，避免计算流尚未完成时 host 提前释放。backward 的 H2D/S2D 等待注册到消费者的 `register_full_backward_pre_hook`，launch 和末次 release 仍在 backward post。
+- BERT 全同步（`sync_mode=True`）逐步 loss 与 baseline 一致；异步 BERT 仍有时序敏感性，不纳入实验图。正式命令同时用 `sync_release=True`。
+- 实验脚本：`tests/bert_migration_benchmark.py`（profile/offline/run）、`tests/run_bert_study.py`（矩阵）、`tests/plot_bert_results.py`（PDF/PNG/CSV/Markdown/LaTeX）。使用本地随机初始化 HuggingFace BERT 和合成 token，无需下载。
+- BERT 的 attention/SDPA 和残差路径包含模块 hook 无法排序的函数式消费者；`bert_migratable_module()` 仅保留 FFN `intermediate.dense`、`intermediate_act_fn`、`output.dense` 输出，避免 FlashAttention/Add 的 `ViewShape overlap`。
+
+## 15. BERT-base 实测结果（2026-12，FFN 安全候选）
+
+- 设置：batch=128、seq=512、20 批次、58GB 硬帽、VMM、全同步迁移；前 3 批次预热。baseline 为 866.832ms / 42264MiB Reserved。
+- L0：2364.183ms / 35736MiB；L1：2542.316ms / 26196MiB（显存降低 38.04%）；L2 g40：2455.264ms / 36302MiB；L2 g44：2095.410ms / 36686MiB，是最快 L2。
+- L2 目标线 28/32/36/40/44GB 全部通过。所有迁移结果与 baseline 的逐步 loss 最大绝对误差不超过 2.99e-07。
+- 图表和报告：`test_results_large/BertBase_b128_s512_g58/figures/` 与 `EXPERIMENT.md`。离线估计仍明显高于在线 Reserved，实验结论以在线数据为准。

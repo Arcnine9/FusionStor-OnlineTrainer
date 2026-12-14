@@ -434,13 +434,15 @@ class HookManager:
                 tids = [e.tensor_id for e in bwd_wait_prefetch]
                 if self.verbose:
                     print(f"[SETUP] {name}: BWD wait_prefetch for tensors {tids}", flush=True)
-                bwd_hook = module.register_full_backward_hook(
+                # The wait belongs before the consumer's backward computation,
+                # not after it. Launch still runs on the earlier backward hook.
+                bwd_hook = module.register_full_backward_pre_hook(
                     self._make_wait_prefetch_hook(name)
                 )
                 self._hooks.append(bwd_hook)
 
-            # 6. 末次消费释放最后注册：backward hook 按注册顺序触发，
-            # 因此执行顺序为 launch -> wait -> release。
+            # 6. 末次消费释放最后注册：完整顺序为 earlier-BWD launch
+            # -> consumer BWD-pre wait -> consumer BWD-post release。
             if bwd_release:
                 tids = [e.tensor_id for e in bwd_release]
                 if self.verbose:
