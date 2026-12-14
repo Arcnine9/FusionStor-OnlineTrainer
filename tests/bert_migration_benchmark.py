@@ -152,11 +152,12 @@ def run(args):
             manager = SwapManager(
                 device=args.device, parallel_streams=False,
                 cache_host_buffers=True, async_release=not args.sync_release,
-                empty_cache_on_clear=False,
+                empty_cache_on_clear=args.empty_cache_per_batch,
             )
             hooks = HookManager(
                 manager, args.plan, model, verbose=False,
-                sync_mode=args.sync_mode, probe_input=tokens[:2],
+                sync_mode=args.sync_mode, sync_prefetch=args.sync_prefetch,
+                probe_input=tokens[:2],
             )
             hooks.setup()
             torch_npu.npu.empty_cache()
@@ -179,6 +180,10 @@ def run(args):
                     manager.clear()
                 row = {
                     "iteration": iteration,
+                    "sync_mode": bool(args.sync_mode),
+                    "sync_release": bool(args.sync_release),
+                    "sync_prefetch": bool(args.sync_prefetch),
+                    "empty_cache_per_batch": bool(args.empty_cache_per_batch),
                     "loss": float(loss.detach().cpu()),
                     "step_time_ms": events[0].elapsed_time(events[3]),
                     "forward_time_ms": events[0].elapsed_time(events[1]),
@@ -209,6 +214,8 @@ def parser():
     result.add_argument("--vmm", action="store_true")
     result.add_argument("--sync-mode", action="store_true")
     result.add_argument("--sync-release", action="store_true")
+    result.add_argument("--sync-prefetch", action="store_true")
+    result.add_argument("--empty-cache-per-batch", action="store_true")
     result.add_argument("--memory-fraction", type=float)
     result.add_argument("--batch-size", type=int, default=256)
     result.add_argument("--seq-len", type=int, default=512)

@@ -271,7 +271,7 @@ ModuleNotFoundError: No module named 'torch'
 
 - `semantics.in` 在 loss 后可包含 `# producer tensor_id kernel_id output_index`。OfflineReducer 只允许真实模块输出进入在线迁移，避免把函数式中间视图或普通输入误绑定到模块输出；无 producer 的旧文件保持兼容。
 - `release_device()` 现在记录 consumer event，并在事件完成后 resize，避免计算流尚未完成时 host 提前释放。backward 的 H2D/S2D 等待注册到消费者的 `register_full_backward_pre_hook`，launch 和末次 release 仍在 backward post。
-- BERT 全同步（`sync_mode=True`）逐步 loss 与 baseline 一致；异步 BERT 仍有时序敏感性，不纳入实验图。正式命令同时用 `sync_release=True`。
+- BERT 全同步与全异步在 FFN 安全候选下均逐步 loss 一致；同步实验用 `sync_mode=True`、`sync_release=True`，异步实验不传这两个开关。
 - 实验脚本：`tests/bert_migration_benchmark.py`（profile/offline/run）、`tests/run_bert_study.py`（矩阵）、`tests/plot_bert_results.py`（PDF/PNG/CSV/Markdown/LaTeX）。使用本地随机初始化 HuggingFace BERT 和合成 token，无需下载。
 - BERT 的 attention/SDPA 和残差路径包含模块 hook 无法排序的函数式消费者；`bert_migratable_module()` 仅保留 FFN `intermediate.dense`、`intermediate_act_fn`、`output.dense` 输出，避免 FlashAttention/Add 的 `ViewShape overlap`。
 
@@ -281,3 +281,10 @@ ModuleNotFoundError: No module named 'torch'
 - L0：2364.183ms / 35736MiB；L1：2542.316ms / 26196MiB（显存降低 38.04%）；L2 g40：2455.264ms / 36302MiB；L2 g44：2095.410ms / 36686MiB，是最快 L2。
 - L2 目标线 28/32/36/40/44GB 全部通过。所有迁移结果与 baseline 的逐步 loss 最大绝对误差不超过 2.99e-07。
 - 图表和报告：`test_results_large/BertBase_b128_s512_g58/figures/` 与 `EXPERIMENT.md`。离线估计仍明显高于在线 Reserved，实验结论以在线数据为准。
+
+## 16. BERT 异步迁移结果（2026-12）
+
+- 异步 L0：1583.199ms / 40900MiB；异步 L1：1700.918ms / 43032MiB；异步 L2 g44：1288.062ms / 40900MiB。相较全同步分别提速约 1.49×、1.49×、1.63×。
+- 异步 28/32/36/40/44GB L2 全部完成 20 批次，逐步 loss 最大误差 2.39e-07，无 OOM、NaN 或非法地址。
+- 异步 VMM Reserved 不等于同步曲线：L1 异步高于 baseline，不能宣称其显存收益；全同步 L1 仍最低。批次末 `empty_cache` 开销不纳入正式配置。
+- 异步报告与图表：`test_results_large/BertBase_b128_s512_g58_async/EXPERIMENT.md`、`figures/fig4_bert_sync_async_comparison.pdf`。

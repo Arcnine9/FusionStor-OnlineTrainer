@@ -331,7 +331,22 @@ source /home/user8/Ascend/ascend-toolkit/set_env.sh
   --main-l2-target 40
 ```
 
-先用 `--smoke --policies baseline L2` 可执行小模型三批次冒烟测试。实验图和原始 JSONL 均保存在 `--base` 指定目录。正式 BERT 对照使用 `--sync-mode --sync-release`，确保与无迁移基线逐步 loss 一致；异步 BERT 结果不纳入论文图表。BERT 的 attention/SDPA 与残差路径含有模块 hook 无法排序的函数式消费者，因此 `bert_migratable_module()` 仅保留已验证安全的 FFN `intermediate.dense`、`intermediate_act_fn` 和 `output.dense` 输出。
+异步实验复用相同安全计划，不传同步开关，并可用 `--compare-base` 直接生成同步/异步对比图：
+
+```bash
+/usr/bin/python tests/run_bert_study.py \
+  --base /home/user8/FusionStor/test_results_large/BertBase_b128_s512_g58_async \
+  --batch-size 128 --seq-len 512 --batches 20 --device 2 \
+  --policies baseline AscendHook UNLIMITED L2 \
+  --policy-target 40 --l2-targets 28 32 36 40 44
+
+/usr/bin/python tests/plot_bert_results.py \
+  --base /home/user8/FusionStor/test_results_large/BertBase_b128_s512_g58_async \
+  --main-l2-target 44 \
+  --compare-base /home/user8/FusionStor/test_results_large/BertBase_b128_s512_g58
+```
+
+先用 `--smoke --policies baseline L2` 可执行小模型三批次冒烟测试。实验图和原始 JSONL 均保存在 `--base` 指定目录。同步和异步正式结果均与基线逐步 loss 一致：异步 L2 target=44GB 提速 1.63×，全同步 L1 保持最低显存。BERT 的 attention/SDPA 与残差路径含有模块 hook 无法排序的函数式消费者，因此 `bert_migratable_module()` 仅保留已验证安全的 FFN `intermediate.dense`、`intermediate_act_fn` 和 `output.dense` 输出。
 
 ---
 

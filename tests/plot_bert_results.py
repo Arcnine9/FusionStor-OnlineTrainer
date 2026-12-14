@@ -102,6 +102,8 @@ def main():
     parser.add_argument("--base", type=Path, required=True)
     parser.add_argument("--warmup", type=int, default=3)
     parser.add_argument("--main-l2-target", type=float, default=56)
+    parser.add_argument("--compare-base", type=Path,
+                        help="Optional synchronous result directory for a sync/async figure")
     args = parser.parse_args()
     base = args.base.resolve()
     output = base / "figures"
@@ -189,6 +191,35 @@ def main():
     ax.grid(True, which="both")
     ax.legend(ncol=2)
     save(fig, output, "fig3_bert_step_time_curves")
+
+    if args.compare_base:
+        compare_base = args.compare_base.resolve()
+        compare_tags = ["baseline", "AscendHook", "UNLIMITED", "L2_g44"]
+        compare_labels = ["Baseline", "L0 AscendHook", "L1 Unlimited", "L2 (44GB)"]
+        sync_values = [summarize(compare_base / "online" / f"{tag}.jsonl", args.warmup)["median_ms"]
+                       for tag in compare_tags]
+        async_values = [summarize(base / "online" / f"{tag}.jsonl", args.warmup)["median_ms"]
+                        for tag in compare_tags]
+        x = np.arange(len(compare_tags))
+        width = 0.36
+        fig, ax = plt.subplots(figsize=(7.0, 3.4))
+        sync_bars = ax.bar(x - width/2, sync_values, width, label="Synchronous", color="#4C78A8", zorder=3)
+        async_bars = ax.bar(x + width/2, async_values, width, label="Asynchronous", color="#F28E2B", zorder=3)
+        ax.set_xticks(x, compare_labels)
+        ax.set_ylabel("Median step time (ms)")
+        ax.set_title("Synchronous vs asynchronous migration")
+        ax.grid(axis="y", zorder=0)
+        ax.legend()
+        top = max(sync_values + async_values) * 1.20
+        ax.set_ylim(0, top)
+        for sync_bar, async_bar, sync_value, async_value in zip(sync_bars, async_bars, sync_values, async_values):
+            for bar, value in [(sync_bar, sync_value), (async_bar, async_value)]:
+                ax.text(bar.get_x() + bar.get_width()/2, value + top*0.012,
+                        f"{value:.0f}", ha="center", va="bottom", fontsize=8)
+            if async_value > 0:
+                ax.text(async_bar.get_x() + async_bar.get_width()/2, top*0.92,
+                        f"{sync_value/async_value:.2f}×", ha="center", fontsize=8, color="#555555")
+        save(fig, output, "fig4_bert_sync_async_comparison")
 
     result_rows = []
     for tag in main_tags:

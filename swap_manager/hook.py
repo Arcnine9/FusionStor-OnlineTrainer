@@ -53,13 +53,15 @@ class HookManager:
     """
     def __init__(self, swap_manager: SwapManager, event_file: str,
                  model: nn.Module, debug: bool = False, verbose: bool = False,
-                 sync_mode: bool = False, probe_input_shape=None, probe_input=None):
+                 sync_mode: bool = False, probe_input_shape=None, probe_input=None,
+                 sync_prefetch: bool = False):
         self.swap_manager = swap_manager
         self.model = model
         self.device = swap_manager.device
         self.debug = debug
         self.verbose = verbose or debug
         self.sync_mode = sync_mode
+        self.sync_prefetch = sync_prefetch
         self.probe_input_shape = probe_input_shape or (2, 3, 299, 299)
         self.probe_input = probe_input
         self._ssd_tensor_ids_by_module: Dict[str, Set[int]] = {}
@@ -812,7 +814,7 @@ class HookManager:
 
         self.swap_manager.launch_h2d(tensor_id, deadline=deadline)
 
-        if self.sync_mode:
+        if self.sync_mode or self.sync_prefetch:
             self.swap_manager.wait_h2d_finished(tensor_id, need_wait=True)
 
         if self.debug:
@@ -848,7 +850,7 @@ class HookManager:
         
         swap_tensor.launch_s2d(self.swap_manager.prefetch_stream, self.swap_manager.event_pool, flag=False)
         
-        if self.sync_mode:
+        if self.sync_mode or self.sync_prefetch:
             swap_tensor.wait_s2d_finished(self.swap_manager.event_pool, need_wait=True)
         
         if self.debug:
