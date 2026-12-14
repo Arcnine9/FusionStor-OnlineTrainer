@@ -36,6 +36,8 @@ def main():
     parser.add_argument("--wait-ratio", type=float, default=0.2)
     parser.add_argument("--sync-mode", action="store_true")
     parser.add_argument("--sync-release", action="store_true")
+    parser.add_argument("--drain-d2h-before-h2d", action="store_true")
+    parser.add_argument("--reserved-cache-target-gb", type=float)
     parser.add_argument("--smoke", action="store_true")
     args = parser.parse_args()
     if args.smoke:
@@ -85,6 +87,10 @@ def main():
                 run_cmd.append("--sync-mode")
             if args.sync_release:
                 run_cmd.append("--sync-release")
+            if args.drain_d2h_before_h2d:
+                run_cmd.append("--drain-d2h-before-h2d")
+            if args.reserved_cache_target_gb is not None:
+                run_cmd += ["--reserved-cache-target-gb", str(args.reserved_cache_target_gb)]
             invoke(run_cmd, base / "online" / f"{tag}.log")
 
 

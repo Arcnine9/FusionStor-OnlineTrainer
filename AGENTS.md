@@ -288,3 +288,11 @@ ModuleNotFoundError: No module named 'torch'
 - 异步 28/32/36/40/44GB L2 全部完成 20 批次，逐步 loss 最大误差 2.39e-07，无 OOM、NaN 或非法地址。
 - 异步 VMM Reserved 不等于同步曲线：L1 异步高于 baseline，不能宣称其显存收益；全同步 L1 仍最低。批次末 `empty_cache` 开销不纳入正式配置。
 - 异步报告与图表：`test_results_large/BertBase_b128_s512_g58_async/EXPERIMENT.md`、`figures/fig4_bert_sync_async_comparison.pdf`。
+
+## 17. 异步显存阈值分析与优化（2026-12）
+
+- 异步 allocated 与 Reserved 同步升高，不是单纯 VMM cache：D2H release 与 H2D restore 在不同 tensor 上重叠；前向异步计算明显更快，反向则主要受恢复/分配影响。
+- `drain_d2h_before_h2d=True` 在首次 H2D 前完成本批所有 D2H release，统计 `d2h_drain_count/d2h_drain_ms`。短测有效但长测不足，证明该重叠只是部分原因。
+- `max_h2d_inflight` 可限制计划恢复并发，消费者处 `ensure_on_device(force=True)` 保证正确性；0/4/8 路实验不优于 D2H 屏障，非默认配置。
+- 最优折中为 L2 g44 + drain + `reserved_cache_target_gb=28`：1515.691ms / 38788MiB，较全同步快 1.38×，Reserved 仅高 2102MiB。L0/L1 优化后分别为 1626.575ms/39172MiB、1698.923ms/40344MiB；全同步 L1 仍是最低显存。
+- 阈值回收只在 `memory_reserved > target` 时调用 `empty_cache`，避免每批固定回收抵消异步收益。完整分析见 `test_results_large/BertBase_b128_s512_g58_async_cache28/EXPERIMENT.md`。

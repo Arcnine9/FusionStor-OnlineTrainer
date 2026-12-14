@@ -153,11 +153,13 @@ def run(args):
                 device=args.device, parallel_streams=False,
                 cache_host_buffers=True, async_release=not args.sync_release,
                 empty_cache_on_clear=args.empty_cache_per_batch,
+                drain_d2h_before_h2d=args.drain_d2h_before_h2d,
+                max_h2d_inflight=args.max_h2d_inflight,
             )
             hooks = HookManager(
                 manager, args.plan, model, verbose=False,
                 sync_mode=args.sync_mode, sync_prefetch=args.sync_prefetch,
-                probe_input=tokens[:2],
+                sync_offload=args.sync_offload, probe_input=tokens[:2],
             )
             hooks.setup()
             torch_npu.npu.empty_cache()
@@ -178,11 +180,18 @@ def run(args):
                 torch_npu.npu.synchronize()
                 if manager is not None:
                     manager.clear()
+                    if (args.reserved_cache_target_gb is not None and
+                            torch.npu.memory_reserved(device) / 2**30 > args.reserved_cache_target_gb):
+                        torch_npu.npu.empty_cache()
                 row = {
                     "iteration": iteration,
                     "sync_mode": bool(args.sync_mode),
                     "sync_release": bool(args.sync_release),
                     "sync_prefetch": bool(args.sync_prefetch),
+                    "sync_offload": bool(args.sync_offload),
+                    "drain_d2h_before_h2d": bool(args.drain_d2h_before_h2d),
+                    "max_h2d_inflight": args.max_h2d_inflight,
+                    "reserved_cache_target_gb": args.reserved_cache_target_gb,
                     "empty_cache_per_batch": bool(args.empty_cache_per_batch),
                     "loss": float(loss.detach().cpu()),
                     "step_time_ms": events[0].elapsed_time(events[3]),
@@ -215,6 +224,10 @@ def parser():
     result.add_argument("--sync-mode", action="store_true")
     result.add_argument("--sync-release", action="store_true")
     result.add_argument("--sync-prefetch", action="store_true")
+    result.add_argument("--sync-offload", action="store_true")
+    result.add_argument("--drain-d2h-before-h2d", action="store_true")
+    result.add_argument("--max-h2d-inflight", type=int)
+    result.add_argument("--reserved-cache-target-gb", type=float)
     result.add_argument("--empty-cache-per-batch", action="store_true")
     result.add_argument("--memory-fraction", type=float)
     result.add_argument("--batch-size", type=int, default=256)

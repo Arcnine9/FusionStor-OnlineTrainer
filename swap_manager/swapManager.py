@@ -398,7 +398,9 @@ class SwapManager:
                  cache_host_buffers: bool = True,
                  host_cache_gb: float = 8.0,
                  async_release: bool = True,
-                 empty_cache_on_clear: bool = False):
+                 empty_cache_on_clear: bool = False,
+                 drain_d2h_before_h2d: bool = False,
+                 max_h2d_inflight: int = None):
         # Backward compatibility with older callers that used num_events / verbose.
         if num_events is not None:
             buffer_count = num_events
@@ -414,6 +416,10 @@ class SwapManager:
         self.cache_host_buffers = cache_host_buffers
         self.async_release = async_release
         self.empty_cache_on_clear = empty_cache_on_clear
+        self.drain_d2h_before_h2d = drain_d2h_before_h2d
+        self.max_h2d_inflight = max_h2d_inflight
+        self._h2d_inflight = set()
+        self._h2d_batch_started = False
         self._release_executor = ThreadPoolExecutor(max_workers=1) if async_release else None
         self.host_buffer_pool = (PinnedBufferPool(int(host_cache_gb * 1024**3))
                                  if cache_host_buffers else None)
@@ -451,6 +457,9 @@ class SwapManager:
             "s2d_waited": 0,
             "lazy_deferred": 0,
             "lazy_emergency_released": 0,
+            "d2h_drain_count": 0,
+            "d2h_drain_ms": 0.0,
+            "h2d_throttled": 0,
         }
 
         if self.enable_logging:
@@ -605,16 +614,38 @@ class SwapManager:
             self._release_one(swap_tensor, need_wait, do_resize)
         return True
 
-    def launch_h2d(self, tensor_id: int, deadline: int = -1) -> bool:
+    def _drain_d2h_before_first_h2d(self):
+        """Prevent D2H release and H2D restore from overlapping across tensors."""
+        if not self.drain_d2h_before_h2d or self._h2d_batch_started:
+            return
+        started = time.perf_counter()
+        with self._lock:
+            tensors = list(self._swap_tensors.values())
+        for swap_tensor in tensors:
+            if swap_tensor.stat == "d2h":
+                self.wait_d2h_and_release(swap_tensor.tensor_id, need_wait=True, do_resize=True)
+            self._finish_release(swap_tensor)
+        self._h2d_batch_started = True
+        with self._lock:
+            self._stats["d2h_drain_count"] += 1
+            self._stats["d2h_drain_ms"] += (time.perf_counter() - started) * 1000.0
+
+    def launch_h2d(self, tensor_id: int, deadline: int = -1, force: bool = False) -> bool:
         """恢复 storage 并在独立 H2D 流上预取，必要时先完成 D2H。"""
         swap_tensor = self.get_swap_tensor(tensor_id)
         if swap_tensor is None:
             return False
+        self._drain_d2h_before_first_h2d()
         self._finish_release(swap_tensor)
         if swap_tensor.stat == "d2h":
             self.wait_d2h_and_release(tensor_id, need_wait=True, do_resize=True)
             self._finish_release(swap_tensor)
         if swap_tensor.stat != "host":
+            return False
+        if (not force and self.max_h2d_inflight is not None and
+                len(self._h2d_inflight) >= self.max_h2d_inflight):
+            with self._lock:
+                self._stats["h2d_throttled"] += 1
             return False
         if not self.migration_info.begin(tensor_id, "device", deadline):
             return False
@@ -630,6 +661,7 @@ class SwapManager:
             self.migration_info.complete(tensor_id)
             raise
         with self._lock:
+            self._h2d_inflight.add(tensor_id)
             self._stats["h2d_launched"] += 1
             self._stats["h2d_bytes"] += swap_tensor.storage_size
         return True
@@ -685,6 +717,7 @@ class SwapManager:
             if need_wait:
                 self.migration_info.complete(tensor_id)
             with self._lock:
+                self._h2d_inflight.discard(tensor_id)
                 self._stats["h2d_waited"] += 1
 
     def ensure_on_device(self, tensor_id: int) -> bool:
@@ -701,7 +734,7 @@ class SwapManager:
             if swap_tensor.stat in ("d2h", "host"):
                 with self._lock:
                     self._stats["on_demand_restore"] = self._stats.get("on_demand_restore", 0) + 1
-                self.launch_h2d(tensor_id)
+                self.launch_h2d(tensor_id, force=True)
                 self.wait_h2d_finished(tensor_id, need_wait=True)
                 return swap_tensor.stat == "device"
             return False
@@ -801,6 +834,8 @@ class SwapManager:
             self._swap_tensors.clear()
             self._swap_tensors_ssd.clear()
             self.migration_info.clear()
+            self._h2d_inflight.clear()
+            self._h2d_batch_started = False
             # batch 结束清空延迟释放池（避免跨 batch 持续占用显存）
             self._lazy_release_pool.clear()
             self._lazy_released_bytes = 0

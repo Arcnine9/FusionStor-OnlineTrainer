@@ -54,7 +54,7 @@ class HookManager:
     def __init__(self, swap_manager: SwapManager, event_file: str,
                  model: nn.Module, debug: bool = False, verbose: bool = False,
                  sync_mode: bool = False, probe_input_shape=None, probe_input=None,
-                 sync_prefetch: bool = False):
+                 sync_prefetch: bool = False, sync_offload: bool = False):
         self.swap_manager = swap_manager
         self.model = model
         self.device = swap_manager.device
@@ -62,6 +62,7 @@ class HookManager:
         self.verbose = verbose or debug
         self.sync_mode = sync_mode
         self.sync_prefetch = sync_prefetch
+        self.sync_offload = sync_offload
         self.probe_input_shape = probe_input_shape or (2, 3, 299, 299)
         self.probe_input = probe_input
         self._ssd_tensor_ids_by_module: Dict[str, Set[int]] = {}
@@ -689,7 +690,7 @@ class HookManager:
         
         self.swap_manager.launch_d2h(tensor_id, deadline=deadline)
 
-        if self.sync_mode and swap_tensor.d2h_event is not None:
+        if (self.sync_mode or self.sync_offload) and swap_tensor.d2h_event is not None:
             torch.npu.current_stream().wait_event(swap_tensor.d2h_event)
 
         if self.debug:
@@ -714,7 +715,7 @@ class HookManager:
         swap_tensor.launch_d2s(self.swap_manager.prefetch_stream, self.swap_manager.event_pool)
         
         # sync_mode: 阻塞直到 D2S 实际完成（同步模式 launch_d2s 内部已完成，无需额外等待）
-        if self.sync_mode and swap_tensor.async_mode and swap_tensor._d2s_future is not None:
+        if (self.sync_mode or self.sync_offload) and swap_tensor.async_mode and swap_tensor._d2s_future is not None:
             swap_tensor._d2s_future.result()
         
         if self.debug:
