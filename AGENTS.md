@@ -304,3 +304,13 @@ ModuleNotFoundError: No module named 'torch'
 - 最终 Q/K/V + D2H drain + Reserved=28GiB 阈值回收：L0=1213.432ms/38788MiB，L1=1649.935ms/37444MiB，L2 g44=1553.403ms/38212MiB；均比全同步快且 loss 最大误差不超过 2.39e-07。
 - L0 是当前综合首选；L2 g44 仅比同步同配置高 1526MiB；同步 L1 仍保持最低 Reserved。
 - 详见 `test_results_large/BertBase_b128_s512_g58_async_attention_cache28/EXPERIMENT.md`。
+
+
+## 19. BERT L2 target/wait 参数敏感性（2026-12-17）
+
+- `tests/bert_l2_sensitivity.py` 联合扫描 28/36/44GB 与 0/5/20/50% 等待预算，按迁移计划 SHA-256 去重，输出 PDF/PNG、CSV、Markdown 和 summary JSON。失败和部分 JSONL 不得当成成功结果；`PhyBlock Construct Failed` 归为 OOM，时间戳备份保留。
+- 12 组均完成 20 批次，loss 最大误差 2.39e-07。标称 17.5GB/s 网格最快/最优折中为 T44_W05=1164.031ms/37828MiB，最低 Reserved 为 T44_W20=1556.408ms/37636MiB。T44_W00 与 T44_W05 是同一零等待计划的重复运行。
+- 去重 Spearman：离线 stall/在线时间 0.5427，离线 peak/在线 Reserved -0.8438。离线低 peak 不能用于在线显存排名；离线 stall 并列时增加迁移量次级指标，性能候选与在线最快计划一致。
+- `tests/npu_cpu_link_benchmark.py` 实测 256MiB pinned D2H/H2D=19.455/21.511GB/s。按较慢方向 19.454551GB/s 重建后 12 个计划全部改变；T44_W00=1209.837ms/37444MiB，而离线显存候选 T28_W50=2712.965ms/41668MiB。结论是“硬件感知离线候选 + 少量在线锚点”，不能纯离线保证最优。
+- VMM 连续进程无冷却时出现间歇 `PhyBlock Construct Failed`；每次运行前冷却 30 秒后 12 组第一次重试全部通过。批量 VMM 实验默认 `--cooldown-seconds 30`，不要把首轮瞬态失败当成参数本身 OOM。
+- 完整证据：`test_results_large/BertBase_b128_s512_g58_l2_sensitivity/EXPERIMENT.md`、`figures/summary.json`、`hardware_validation.json`。

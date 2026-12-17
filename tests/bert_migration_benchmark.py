@@ -113,12 +113,12 @@ eviction_policy LRU
 migration_policy {args.policy}
 can_offload_global_weight 0
 can_get_unknown_tensor 0
-system_latency_us 45
-CPU_PCIe_bandwidth_GBps 17.5
+system_latency_us {args.system_latency_us}
+CPU_PCIe_bandwidth_GBps {args.cpu_bandwidth_gbps}
 CPU_memory_line_GB 128
 GPU_memory_size_GB {args.target_gb}
 GPU_frequency_GHz 1.0
-GPU_PCIe_bandwidth_GBps 17.5
+GPU_PCIe_bandwidth_GBps {args.cpu_bandwidth_gbps}
 GPU_malloc_uspB 0.0000005
 GPU_free_uspB 0
 SSD_PCIe_bandwidth_GBps 3.2
@@ -303,6 +303,8 @@ def parser():
     result.add_argument("--policy", default="L2")
     result.add_argument("--target-gb", type=float, default=56)
     result.add_argument("--wait-ratio", type=float, default=0.2)
+    result.add_argument("--cpu-bandwidth-gbps", type=float, default=17.5)
+    result.add_argument("--system-latency-us", type=float, default=45)
     return result
 
 

@@ -201,6 +201,34 @@ peak allocated/reserved。正式训练时删除 `max_train_batches`、
 `max_test_batches`、`step_metrics_path` 三项即可。批量性能实验可设置
 `save_model: false`，避免每个策略重复写出模型权重。
 
+### L2 参数敏感性与硬件感知选参
+
+`GPU_memory_size_GB` 是离线调度目标，不是在线 Reserved 的硬保证；
+`extra_wait_budget_ratio` 限制离线估计的同步等待占整步计算时间的比例。两者应通过
+`tests/bert_l2_sensitivity.py` 联合扫描，而不是分别调参。先用大张量同步拷贝测量链路，
+再把输出中的 `recommended_CPU_PCIe_bandwidth_GBps` 填入离线配置：
+
+```bash
+/usr/bin/python tests/npu_cpu_link_benchmark.py \
+  --device 2 --size-mb 256 --output /tmp/npu_cpu_link.json
+
+/usr/bin/python tests/bert_l2_sensitivity.py run \
+  --base ../test_results_large/BertBase_b128_s512_g58_l2_sensitivity \
+  --targets 28 36 44 --wait-ratios 0 0.05 0.2 0.5 \
+  --cpu-bandwidth-gbps 17.5 --system-latency-us 45 \
+  --batches 20 --device 2 --retries 3 --cooldown-seconds 30
+```
+
+带宽和延迟应填写当前机器 pinned NPU↔CPU 通路的实测值，它们会改变离线候选、
+等待预算和迁移计划。汇总结果按迁移计划 SHA-256 去重，并给出性能、显存和折中三类
+**离线候选**。由于 VMM cache、异步重叠和采样误差，离线 stall/peak 不能直接当成在线
+耗时/Reserved，也不能保证纯离线排名就是最优；先对 `online_calibration_anchors`
+中的少量候选做在线校准，再验证最终配置。连续启动 VMM 进程可能出现物理块尚未回收
+导致的 `PhyBlock Construct Failed`，网格默认在每次运行前冷却 30 秒并保留失败日志。
+
+本次 12 组完整结果见 `../test_results_large/BertBase_b128_s512_g58_l2_sensitivity/EXPERIMENT.md`：
+标称网格最快为 1164.031ms/37828MiB，实测带宽重建方案为 1209.837ms/37444MiB。
+
 L0 tensor379 NaN 修复版可用以下配置做六批次数值回归（`memory_fraction=0.21`）：
 
 ```bash
