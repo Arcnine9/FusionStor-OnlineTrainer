@@ -346,18 +346,18 @@ source /home/user8/Ascend/ascend-toolkit/set_env.sh
   --compare-base /home/user8/FusionStor/test_results_large/BertBase_b128_s512_g58
 ```
 
-若希望在保留异步性能的同时压低 VMM Reserved，启用首次 H2D 前的 D2H 完成屏障和 Reserved 阈值回收：
+若希望在保留异步性能的同时压低 VMM Reserved，启用首次 H2D 前的 D2H 完成屏障和 Reserved 阈值回收。当前推荐 Q/K/V + cache28 路径：Q/K/V 的 D2H 延后到 attention.output.dense 前向完成后，H2D barrier 位于该模块反向之前一个 hook，避免函数式 SDPA 读到空 storage。
 
 ```bash
 /usr/bin/python tests/run_bert_study.py \
-  --base /home/user8/FusionStor/test_results_large/BertBase_b128_s512_g58_async_cache28 \
+  --base /home/user8/FusionStor/test_results_large/BertBase_b128_s512_g58_async_attention_cache28 \
   --batch-size 128 --seq-len 512 --batches 20 --device 2 \
   --policies baseline AscendHook UNLIMITED L2 \
   --policy-target 40 --l2-targets 28 36 40 44 \
   --drain-d2h-before-h2d --reserved-cache-target-gb 28
 ```
 
-先用 `--smoke --policies baseline L2` 可执行小模型三批次冒烟测试。实验图和原始 JSONL 均保存在 `--base` 指定目录。同步和异步正式结果均与基线逐步 loss 一致：异步 L2 target=44GB 提速 1.63×，全同步 L1 保持最低显存。BERT 的 attention/SDPA 与残差路径含有模块 hook 无法排序的函数式消费者，因此 `bert_migratable_module()` 仅保留已验证安全的 FFN `intermediate.dense`、`intermediate_act_fn` 和 `output.dense` 输出。
+先用 `--smoke --policies baseline L2` 可执行小模型三批次冒烟测试。实验图和原始 JSONL 均保存在 `--base` 指定目录。同步和异步正式结果均与基线逐步 loss 一致。当前 Q/K/V + cache28 方案中，L0 为 1213.432ms/38788MiB，L2 target=44GB 为 1553.403ms/38212MiB；全同步 L1 仍保持最低显存。Q/K/V 采用上述安全时序，attention.output.dense 因残差路径仍不迁移，其余 FFN 候选保持不变。
 
 ---
 

@@ -31,12 +31,11 @@ class BertClassifier(nn.Module):
 
 
 def bert_migratable_module(name):
-    # Restrict migration to FFN outputs proven safe under module-only liveness.
-    # Attention/SDPA and residual-add paths contain functional consumers that
-    # cannot be ordered reliably by leaf-module hooks alone.
-    if name.endswith("attention.output.dense"):
-        return False
+    # FFN outputs are safe. Q/K/V are also captured, but their D2H launch is
+    # moved after SDPA by harden_bert_migration_plan(). attention.output.dense
+    # remains excluded because its residual Add is not represented by the hooks.
     return name.endswith((
+        "attention.self.query", "attention.self.key", "attention.self.value",
         "intermediate.dense", "intermediate.intermediate_act_fn", "output.dense",
     ))
 
@@ -135,7 +134,67 @@ pure_analysis_mode 0
     import subprocess
     gpg = ROOT.parent / "OfflineReducer/src/gpg"
     subprocess.run([str(gpg), str(config)], cwd=gpg.parent, check=True)
+    harden_bert_migration_plan(
+        output / "statistics/migration_plan.txt",
+        Path(args.semantics).with_suffix(".meta.json"),
+    )
     print(f"[BERT-OFFLINE] plan={output / 'statistics/migration_plan.txt'}")
+
+
+def harden_bert_migration_plan(plan_path, semantics_meta_path):
+    """Delay Q/K/V eviction until functional attention has completed."""
+    plan_path = Path(plan_path)
+    metadata = json.loads(Path(semantics_meta_path).read_text(encoding="utf-8"))
+    producers = {int(tid): value for tid, value in metadata["producers"].items()}
+    kernels = {record["kernel_id"]: record for record in metadata["kernels"]}
+    forward_ids = {
+        record["module_name"]: kid for kid, record in kernels.items()
+        if record["phase"] == "forward"
+    }
+    backward_ids = {
+        record["module_name"]: kid for kid, record in kernels.items()
+        if record["phase"] == "backward"
+    }
+    attention_types = ("attention.self.query", "attention.self.key", "attention.self.value")
+    numeric = []
+    comments = []
+    for line in plan_path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("#"):
+            comments.append(line)
+            continue
+        issued, tid, target, barrier = line.split()
+        tid = int(tid)
+        issued, barrier = int(issued), int(barrier)
+        producer = producers.get(tid)
+        if target == "0:0" and producer is not None:
+            module_name = kernels[producer[0]]["module_name"]
+            if module_name.endswith(attention_types):
+                attention_name = module_name.rsplit(".", 2)[0]
+                launch_name = f"{attention_name}.output.dense"
+                wait_name = f"{attention_name}.output.dropout"
+                issued = forward_ids[launch_name] + 1
+                barrier = forward_ids[wait_name] + 1
+        elif target == "1:0" and producer is not None:
+            module_name = kernels[producer[0]]["module_name"]
+            if module_name.endswith(attention_types):
+                # SDPA backward consumes Q/K/V before the linear backward hook.
+                dense_backward = backward_ids[f"{module_name.rsplit('.', 2)[0]}.output.dense"] + 1
+                barrier = dense_backward - 1
+                issued = min(issued, barrier - 1)
+        numeric.append((issued, tid, target, barrier))
+    numeric.sort(key=lambda item: (item[0], item[2] != "0:0", item[1]))
+    with plan_path.open("w", encoding="utf-8") as stream:
+        stream.write("# Q/K/V eviction is delayed until attention.output.dense.\n")
+        for comment in comments:
+            if comment.startswith("# register"):
+                stream.write(comment + "\n")
+        for issued, tid, target, barrier in numeric:
+            if barrier < issued:
+                raise ValueError(f"Unsafe BERT plan: {issued} {tid} {target} {barrier}")
+            stream.write(f"{issued} {tid} {target} {barrier}\n")
+        for comment in comments:
+            if not comment.startswith("# register"):
+                stream.write(comment + "\n")
 
 
 def run(args):

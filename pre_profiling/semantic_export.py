@@ -124,12 +124,15 @@ class ExecutionSemanticRecorder:
             return None
         key = self._storage_key(tensor)
         tensor_id = self._tensor_ids.get(key)
-        if tensor_id is None or self._tensor_refs[tensor_id]() is None:
+        if tensor_id is not None and any(ref() is not None for ref in self._tensor_refs[tensor_id]):
+            # Preserve identity across transpose/view objects sharing one storage.
+            self._tensor_refs[tensor_id].append(weakref.ref(tensor))
+        else:
             # Do not keep activations/gradients alive just for profiling. A dead
             # weakref also detects allocator address reuse for a new tensor.
             tensor_id = len(self._tensor_refs)
             self._tensor_ids[key] = tensor_id
-            self._tensor_refs[tensor_id] = weakref.ref(tensor)
+            self._tensor_refs[tensor_id] = [weakref.ref(tensor)]
             self._tensor_sizes[tensor_id] = tensor.untyped_storage().size()
         if global_tensor:
             self._global_ids.add(tensor_id)

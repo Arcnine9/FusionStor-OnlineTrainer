@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import copy
+import gc
 import json
 import sys
 import tempfile
@@ -10,7 +11,7 @@ import torch
 import torch.nn as nn
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from pre_profiling.semantic_export import profile_and_export
+from pre_profiling.semantic_export import profile_and_export, ExecutionSemanticRecorder
 
 
 class TinyTransformer(nn.Module):
@@ -76,6 +77,18 @@ class SemanticsExportTest(unittest.TestCase):
                     for value in tensors.values()
                 ))
                 self.assertEqual(semantic_path.parent.name, str(rank))
+
+    def test_view_sharing_storage_keeps_same_tensor_id(self):
+        recorder = ExecutionSemanticRecorder(nn.Linear(4, 4))
+        try:
+            base = torch.randn(2, 4)
+            view = base.transpose(0, 1)
+            tensor_id = recorder._tensor_id(base)
+            del base
+            gc.collect()
+            self.assertEqual(recorder._tensor_id(view), tensor_id)
+        finally:
+            recorder.close()
 
 
 if __name__ == "__main__":

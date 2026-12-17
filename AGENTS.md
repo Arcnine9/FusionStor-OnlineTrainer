@@ -296,3 +296,11 @@ ModuleNotFoundError: No module named 'torch'
 - `max_h2d_inflight` 可限制计划恢复并发，消费者处 `ensure_on_device(force=True)` 保证正确性；0/4/8 路实验不优于 D2H 屏障，非默认配置。
 - 最优折中为 L2 g44 + drain + `reserved_cache_target_gb=28`：1515.691ms / 38788MiB，较全同步快 1.38×，Reserved 仅高 2102MiB。L0/L1 优化后分别为 1626.575ms/39172MiB、1698.923ms/40344MiB；全同步 L1 仍是最低显存。
 - 阈值回收只在 `memory_reserved > target` 时调用 `empty_cache`，避免每批固定回收抵消异步收益。完整分析见 `test_results_large/BertBase_b128_s512_g58_async_cache28/EXPERIMENT.md`。
+
+## 18. BERT Q/K/V 扩展与显存优化（2026-12）
+
+- 无迁移峰值出现在最后一层 `output.LayerNorm` 前向末端，约 40.7GiB；仅迁移 FFN 的候选覆盖不足。Q/K/V 可迁移，但 D2H 必须延后到 attention.output.dense 前向完成后，H2D barrier 必须位于 attention.output.dense 反向之前一个 hook，避免 SDPA 前后向使用空 storage。
+- `attention.output.dense` 仍不迁移，因为残差 Add 不在模块 hook 生命周期内。视图共享 storage 使用弱引用列表归并，避免 transpose 导致 tensor ID 重复。
+- 最终 Q/K/V + D2H drain + Reserved=28GiB 阈值回收：L0=1213.432ms/38788MiB，L1=1649.935ms/37444MiB，L2 g44=1553.403ms/38212MiB；均比全同步快且 loss 最大误差不超过 2.39e-07。
+- L0 是当前综合首选；L2 g44 仅比同步同配置高 1526MiB；同步 L1 仍保持最低 Reserved。
+- 详见 `test_results_large/BertBase_b128_s512_g58_async_attention_cache28/EXPERIMENT.md`。
